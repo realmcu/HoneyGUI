@@ -143,6 +143,20 @@ void l3_obj_set_target_canvas(l3_model_base_t *base, \
 void l3_obj_set_face_image(l3_model_base_t *base, uint8_t face_index, void *image_addr);
 
 /**
+ * @brief Set the texture for an OBJ material.
+ *
+ * @param base Pointer to the 3D base model.
+ * @param material_index Index of the material.
+ * The replacement texture must have the same dimensions and format as the
+ * original material texture.
+ *
+ * @param texture_data Lite3D image data.
+ */
+void l3_obj_set_material_texture(l3_model_base_t *base, uint32_t material_index,
+                                 void *texture_data);
+
+
+/**
  * @brief Set global transform callback.
  *
  * @param base Pointer to the 3D base model.

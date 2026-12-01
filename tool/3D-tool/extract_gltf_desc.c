@@ -154,6 +154,10 @@ void create_gltf_description(cgltf_data *data, l3_gltf_model_description_t *gltf
             dst_mat->base_color[2] = (uint8_t)(src_mat->pbr_metallic_roughness.base_color_factor[2] * 255);
             dst_mat->base_color[3] = (uint8_t)(src_mat->pbr_metallic_roughness.base_color_factor[3] * 255);
         }
+
+        // glTF stores emissive as RGB; the runtime uses the average intensity.
+        dst_mat->emissive = (src_mat->emissive_factor[0] + src_mat->emissive_factor[1] +
+                             src_mat->emissive_factor[2]) / 3.0f;
     }
 
     // ---- 4. Total Primitives ----
@@ -837,10 +841,12 @@ bool save_gltf_desc_to_binary_file(const l3_gltf_model_description_t *model, con
 
 
     // Materials
+    memset(materials_on_disk, 0, sizeof(g3m_material_on_disk_t) * header.material_count);
     uint32_t texture_index = 0;
     for (uint32_t i = 0; i < model->material_count; ++i)
     {
         memcpy(materials_on_disk[i].base_color, model->materials[i].base_color, sizeof(uint8_t) * 4);
+        materials_on_disk[i].emissive = model->materials[i].emissive;
 
         if (model->materials[i].texture_data != NULL)
         {

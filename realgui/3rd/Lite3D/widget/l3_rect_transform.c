@@ -9,18 +9,6 @@
 #include "l3_common.h"
 
 
-// void l3_light_initialize(l3_light_t *light, l3_4d_point_t lightPosition,
-//                          l3_4d_point_t lightTarget, float included_angle, float blend_ratio, l3_color_argb8888_t color)
-// {
-//     light->position = lightPosition;
-//     light->targetDirection = lightTarget;
-//     light->included_angle = included_angle;
-//     light->blend_ratio = blend_ratio;
-//     light->color = color;
-//     light->initialized = true;
-// }
-
-
 // static void l3_rect_face_transform_camera(l3_rect_face_t *face, l3_camera_t *camera)
 // {
 //     face->transform_vertex[0].position = l3_4x4_matrix_mul_4d_point(&camera->mat_cam,

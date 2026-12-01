@@ -165,7 +165,7 @@ static void __l3_push_rect_img_front_and_sort(l3_obj_model_t *_this, l3_3x3_matr
             {
                 float nz = fabsf(vertices[0].normal.uz);
                 float light_intensity = fmaxf(0.5f, fminf(1.0f, nz));
-                tria_img->light = (uint16_t)(light_intensity * 256.0f);
+                tria_img->flat_shade = (uint16_t)(light_intensity * 256.0f);
                 tria_img->fill_type = L3_FILL_IMAGE_RGB565;
                 for (int j = 0; j < 4; j++)
                 {
@@ -206,7 +206,7 @@ static void __l3_push_rect_img_front_and_sort(l3_obj_model_t *_this, l3_3x3_matr
 
     l3_3x3_matrix_translate(&_this->base.combined_img->matrix, _this->base.x, _this->base.y);
 
-    // 如果有父控件的矩阵，则与之相乘
+    // Multiply by the parent matrix when there is one
     if (parent_matrix != NULL)
     {
         l3_3x3_matrix_t tmp;

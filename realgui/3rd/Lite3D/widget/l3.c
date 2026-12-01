@@ -190,6 +190,17 @@ void l3_set_global_transform(l3_model_base_t *_this, l3_global_transform_cb cb)
     }
 }
 
+void l3_set_point_light(l3_model_base_t *_this, const l3_point_light_t *lighting)
+{
+    if (_this == NULL || lighting == NULL)
+    {
+        return;
+    }
+
+    _this->lighting = *lighting;
+    _this->lighting.enabled = true;
+}
+
 void l3_set_face_transform(l3_model_base_t *_this, l3_face_transform_cb cb)
 {
     if (_this->ops->set_face_transform)
@@ -212,6 +223,15 @@ void l3_set_face_image(l3_model_base_t *_this, uint8_t face_index, void *image_a
     if (_this->ops->set_face_image)
     {
         _this->ops->set_face_image(_this, face_index, image_addr);
+    }
+}
+
+void l3_set_material_texture(l3_model_base_t *_this, uint32_t material_index,
+                             void *texture_data)
+{
+    if (_this->ops->set_material_texture)
+    {
+        _this->ops->set_material_texture(_this, material_index, texture_data);
     }
 }
 

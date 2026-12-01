@@ -107,6 +107,7 @@ typedef struct
 {
     uint8_t base_color[4];
     int32_t texture_index; // Base color texture index in textures array, -1: no texture
+    float emissive;        // Emissive factor from glTF, 0 when absent
 } g3m_material_on_disk_t;
 
 // Texture on disk
@@ -215,6 +216,9 @@ typedef struct
     uint8_t base_color[4];   //  0-255
     void *texture_data;
     uint32_t texture_length;
+    float emissive;
+    l3_pixel_shade_t
+    shade;  // Pixel by pixel lighting context, filled with rendering layers for each frame
 } l3_gltf_material_t;
 
 typedef struct
@@ -381,6 +385,19 @@ void l3_gltf_set_target_canvas(l3_model_base_t *base, \
  *           and light source for all faces.
  */
 void l3_gltf_set_global_transform(l3_model_base_t *base, l3_global_transform_cb cb);
+
+/**
+ * @brief Set the texture for a glTF material.
+ *
+ * @param base Pointer to the 3D base model.
+ * @param material_index Index of the material.
+ * The replacement texture must have the same dimensions and format as the
+ * descriptor texture.
+ *
+ * @param texture_data Lite3D image data.
+ */
+void l3_gltf_set_material_texture(l3_model_base_t *base, uint32_t material_index,
+                                  void *texture_data);
 
 /**
  * @brief Push the model's state to the rendering pipeline.

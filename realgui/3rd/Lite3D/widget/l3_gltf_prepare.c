@@ -259,23 +259,32 @@ static void l3_draw_single_tria(l3_gltf_model_t *_this, l3_gltf_primitive_t *pri
         memset(&tria_img, 0x00, sizeof(l3_draw_tria_img_t));
         memcpy(&tria_img, face->transform_vertex, 3 * sizeof(l3_vertex_t));
 
-        if (prim->material && prim->material->texture_data != NULL)
+        void *texture_data = prim->material ? prim->material->texture_data : NULL;
+
+        /* With lighting on, textured and solid triangles both use per-pixel lighting. */
+        float light_intensity = 1.0f;
+
+        if (_this->base.lighting.enabled && prim->material != NULL)
         {
+            tria_img.shade = &prim->material->shade;
+        }
+        else
+        {
+            float emissive = prim->material ? prim->material->emissive : 0.0f;
             float nz = fabsf(tria_img.p0.normal.uz);
-            float light_intensity = fmaxf(0.5f, fminf(1.0f, nz));
-            tria_img.light = (uint16_t)(light_intensity * 256.0f);
-            tria_img.fill_data = prim->material->texture_data;
+            light_intensity = fminf(1.0f, fmaxf(0.5f, nz) + emissive);
+        }
+
+        if (texture_data != NULL)
+        {
+            tria_img.flat_shade = (uint16_t)(light_intensity * 256.0f);
+            tria_img.fill_data = texture_data;
 
             tria_img.fill_type = L3_FILL_IMAGE_RGB565;
         }
         else
         {
             uint8_t *base_color = prim->material ? prim->material->base_color : (uint8_t[]) {128, 128, 128, 255};
-
-            float nz = fabsf(tria_img.p0.normal.uz);
-            const float MIN_LIGHT_INTENSITY = 0.7f;
-            const float MAX_LIGHT_INTENSITY = 1.0f;
-            float light_intensity = fmaxf(MIN_LIGHT_INTENSITY, fminf(MAX_LIGHT_INTENSITY, nz));
 
             uint8_t color_r = (uint8_t)(base_color[0] * light_intensity);
             uint8_t color_g = (uint8_t)(base_color[1] * light_intensity);
@@ -360,9 +369,19 @@ static void render_primitive_no_skin(l3_gltf_model_t *_this, l3_gltf_primitive_t
             face.transform_vertex[v_idx].position = l3_4x4_matrix_mul_4d_point(mv_matrix, local_position);
             face.transform_vertex[v_idx].u = v->texcoord.u;
             face.transform_vertex[v_idx].v = v->texcoord.v;
+
+            if (_this->base.lighting.enabled)
+            {
+                l3_4d_point_t local_normal = {v->normal.x, v->normal.y, v->normal.z, 0.0f};
+                l3_4d_point_t view_normal =
+                    l3_4x4_matrix_mul_4d_point(mv_matrix, local_normal);
+                face.transform_vertex[v_idx].normal.ux = view_normal.x;
+                face.transform_vertex[v_idx].normal.uy = view_normal.y;
+                face.transform_vertex[v_idx].normal.uz = view_normal.z;
+            }
         }
 
-        l3_tria_scene(&face, &_this->base.camera);
+        l3_tria_scene_ex(&face, &_this->base.camera, _this->base.lighting.enabled);
         l3_draw_single_tria(_this, prim, &face);
     }
 }
@@ -423,9 +442,32 @@ static void render_primitive_with_skin(l3_gltf_model_t *_this, l3_gltf_primitive
             face.transform_vertex[v_idx].position = view_space_position;
             face.transform_vertex[v_idx].u = v->texcoord.u;
             face.transform_vertex[v_idx].v = v->texcoord.v;
+
+            if (_this->base.lighting.enabled)
+            {
+                l3_4d_point_t bind_normal = {v->normal.x, v->normal.y, v->normal.z, 0.0f};
+                l3_4d_point_t skinned_normal = {0.0f, 0.0f, 0.0f, 0.0f};
+                for (int j = 0; j < 4; ++j)
+                {
+                    float weight = v->weights[j];
+                    if (weight <= 0.0f) { continue; }
+
+                    uint16_t joint_index = v->joints[j];
+                    l3_4d_point_t posed_normal =
+                        l3_4x4_matrix_mul_4d_point(&skin->joint_matrices[joint_index], bind_normal);
+                    skinned_normal.x += posed_normal.x * weight;
+                    skinned_normal.y += posed_normal.y * weight;
+                    skinned_normal.z += posed_normal.z * weight;
+                }
+                l3_4d_point_t view_normal =
+                    l3_4x4_matrix_mul_4d_point(view_matrix, skinned_normal);
+                face.transform_vertex[v_idx].normal.ux = view_normal.x;
+                face.transform_vertex[v_idx].normal.uy = view_normal.y;
+                face.transform_vertex[v_idx].normal.uz = view_normal.z;
+            }
         }
 
-        l3_tria_scene(&face, &_this->base.camera);
+        l3_tria_scene_ex(&face, &_this->base.camera, _this->base.lighting.enabled);
         l3_draw_single_tria(_this, prim, &face);
     }
 
@@ -504,6 +546,29 @@ void l3_gltf_prepare(l3_gltf_model_t *_this, l3_3x3_matrix_t *parent_matrix)
     }
 
     l3_camera_build_UVN_matrix(&_this->base.camera);
+
+    // Rebuild the per-material lighting state once per frame.
+    if (_this->base.lighting.enabled && _this->desc->materials != NULL)
+    {
+        l3_camera_t *camera = &_this->base.camera;
+        for (uint32_t i = 0; i < _this->desc->material_count; ++i)
+        {
+            l3_pixel_shade_t *shade = &_this->desc->materials[i].shade;
+            shade->light = &_this->base.lighting;
+            shade->ambient = fminf(1.0f, _this->base.lighting.ambient +
+                                   _this->desc->materials[i].emissive);
+            shade->view_center_x = camera->viewport_center_x;
+            shade->view_center_y = camera->viewport_center_y;
+            if (camera->viewport_center_x > 0.0f && camera->viewport_center_y > 0.0f &&
+                camera->d > 0.0f)
+            {
+                shade->view_x_factor = camera->aspect_ratio /
+                                       (camera->viewport_center_x * camera->d);
+                shade->view_y_factor = 1.0f / (camera->viewport_center_y * camera->d);
+            }
+        }
+    }
+
     l3_4x4_matrix_t view_matrix;
     l3_4x4_matrix_mul(&_this->base.camera.mat_cam, &_this->base.world, &view_matrix);
 

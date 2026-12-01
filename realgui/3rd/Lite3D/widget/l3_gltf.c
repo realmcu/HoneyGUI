@@ -31,6 +31,7 @@ static const l3_model_ops_t gltf_model_ops =
     .set_face_transform = NULL,
     .set_target_canvas = l3_gltf_set_target_canvas,
     .set_face_image = NULL,
+    .set_material_texture = l3_gltf_set_material_texture,
     .on_click = l3_gltf_model_on_click,
     .trigger_deformation = l3_gltf_trigger_deformation,
 };
@@ -286,12 +287,27 @@ static l3_gltf_model_description_t *l3_load_gltf_description(void *desc_addr)
     }
 
     // 2.8 Material Reconstruction
+    // Old descriptors have no emissive field; derive the record stride from the
+    // gap between the material and texture sections (8 bytes old, 12 bytes new).
+    size_t material_stride = sizeof(g3m_material_on_disk_t);
+    if (desc->material_count > 0 && header->textures_offset > header->materials_offset)
+    {
+        size_t disk_stride = (header->textures_offset - header->materials_offset) /
+                             desc->material_count;
+        if (disk_stride < material_stride)
+        {
+            material_stride = disk_stride;
+        }
+    }
     for (uint32_t i = 0; i < desc->material_count; ++i)
     {
-        g3m_material_on_disk_t *src_mat = &materials_on_disk[i];
+        g3m_material_on_disk_t *src_mat =
+            (g3m_material_on_disk_t *)((uint8_t *)materials_on_disk + i * material_stride);
         l3_gltf_material_t *dst_mat = &desc->materials[i];
 
         memcpy(dst_mat->base_color, src_mat->base_color, sizeof(uint8_t) * 4);
+        dst_mat->emissive = (material_stride >= sizeof(g3m_material_on_disk_t)) ?
+                            src_mat->emissive : 0.0f;
 
         if (src_mat->texture_index != -1)
         {
@@ -421,6 +437,18 @@ void l3_gltf_set_global_transform(l3_model_base_t *base, l3_global_transform_cb 
 {
     l3_gltf_model_t *_this = (l3_gltf_model_t *)base;
     _this->global_transform_cb = (void (*)(l3_gltf_model_t *))cb;
+}
+
+void l3_gltf_set_material_texture(l3_model_base_t *base, uint32_t material_index,
+                                  void *texture_data)
+{
+    l3_gltf_model_t *_this = (l3_gltf_model_t *)base;
+    if (material_index >= _this->desc->material_count)
+    {
+        return;
+    }
+
+    _this->desc->materials[material_index].texture_data = texture_data;
 }
 
 void l3_gltf_push(l3_model_base_t *base, l3_3x3_matrix_t *parent_matrix)
@@ -554,7 +582,7 @@ bool l3_gltf_model_on_click(l3_model_base_t *base, int16_t x, int16_t y)
 {
     l3_gltf_model_t *_this = (l3_gltf_model_t *)base;
 
-    if (_this->base.draw_type == L3_DRAW_FRONT_AND_SORT)
+    if (_this->base.combined_img != NULL)
     {
         const int target_x = _this->base.combined_img->img_target_x;
         const int target_y = _this->base.combined_img->img_target_y;

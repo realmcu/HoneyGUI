@@ -31,6 +31,7 @@ static const l3_model_ops_t obj_model_ops =
     .set_face_transform = l3_obj_set_face_transform,
     .set_target_canvas = l3_obj_set_target_canvas,
     .set_face_image = l3_obj_set_face_image,
+    .set_material_texture = l3_obj_set_material_texture,
     .on_click = l3_obj_model_on_click,
 };
 /*============================================================================*
@@ -275,6 +276,18 @@ void l3_obj_set_face_image(l3_model_base_t *base, uint8_t face_index, void *imag
     {
         //todo
     }
+}
+
+void l3_obj_set_material_texture(l3_model_base_t *base, uint32_t material_index,
+                                 void *texture_data)
+{
+    l3_obj_model_t *_this = (l3_obj_model_t *)base;
+    if (material_index >= _this->desc->num_materials)
+    {
+        return;
+    }
+
+    _this->desc->textures[material_index] = (unsigned char *)texture_data;
 }
 
 void l3_obj_set_global_transform(l3_model_base_t *base, l3_global_transform_cb cb)

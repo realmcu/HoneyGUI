@@ -21,7 +21,7 @@
 #include "../../realgui/3rd/cgltf/cgltf.h"
 
 
-uint8_t tool_version = 4; // v4: multi-animation g3m format (animation table)
+uint8_t tool_version = 5; // v5: material emissive in g3m descriptor
 
 static L3_MODEL_TYPE get_model_type(const char *filename)
 {
@@ -44,8 +44,12 @@ static void extract_obj_desc(const char *obj_filename, char *bin_filename, char 
     tinyobj_description_t *desc = malloc(sizeof(tinyobj_description_t));
     memset(desc, 0, sizeof(tinyobj_description_t));
 
-    tinyobj_parse_obj(&desc->attrib, &desc->shapes, &desc->num_shapes, &desc->materials,
-                      &desc->num_materials, obj_filename, loadFile, NULL, 0);
+    size_t num_shapes = 0;
+    size_t num_materials = 0;
+    tinyobj_parse_obj(&desc->attrib, &desc->shapes, &num_shapes, &desc->materials,
+                      &num_materials, obj_filename, loadFile, NULL, 0);
+    desc->num_shapes = (unsigned int)num_shapes;
+    desc->num_materials = (unsigned int)num_materials;
     desc->textures = (unsigned char **)malloc(desc->num_materials * sizeof(unsigned char *));
     desc->texture_sizes = (unsigned int *)malloc(desc->num_materials * sizeof(unsigned int));
     memset(desc->texture_sizes, 0x00, desc->num_materials * sizeof(unsigned int));

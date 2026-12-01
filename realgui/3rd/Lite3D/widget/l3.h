@@ -58,7 +58,7 @@ struct l3_model_base
     float viewPortHeight;
     l3_world_t world;
     l3_camera_t camera;
-    l3_light_t light;
+    l3_point_light_t lighting;
     l3_draw_rect_img_t *combined_img;
     L3_DRAW_TYPE draw_type;
 
@@ -80,6 +80,8 @@ struct l3_model_ops
     void (*set_target_canvas)(l3_model_base_t *this, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                               uint16_t bit_depth, uint8_t *canvas);
     void (*set_face_image)(l3_model_base_t *this, uint8_t face_index, void *image_addr);
+    void (*set_material_texture)(l3_model_base_t *this, uint32_t material_index,
+                                 void *texture_data);
     bool (*on_click)(l3_model_base_t *this, int16_t x, int16_t y);
     void (*trigger_deformation)(l3_model_base_t *this, int16_t screen_x, int16_t screen_y,
                                 float radius, float depth, float duration);
@@ -176,6 +178,18 @@ void l3_free_model(l3_model_base_t *_this);
 void l3_set_global_transform(l3_model_base_t *_this, l3_global_transform_cb cb);
 
 /**
+ * @brief Set the model-level point light.
+ *
+ * Calling this enables per-pixel point lighting for every material of the
+ * model, textured or solid color. position[] is in view space. Models that
+ * never call it keep flat shading.
+ *
+ * @param _this Pointer to the 3D base model.
+ * @param lighting Ambient, diffuse, specular plus the view-space position.
+ */
+void l3_set_point_light(l3_model_base_t *_this, const l3_point_light_t *lighting);
+
+/**
  * @brief Set face transform callback.
  *
  * @param _this Pointer to the 3D base model.
@@ -209,6 +223,22 @@ void l3_set_target_canvas(l3_model_base_t *_this, \
  * @param image_addr Address of the image data.
  */
 void l3_set_face_image(l3_model_base_t *_this, uint8_t face_index, void *image_addr);
+
+/**
+ * @brief Set the texture for a material.
+ *
+ * OBJ triangle and rectangle faces and glTF primitives all reference materials,
+ * so this is the common texture replacement entry point.
+ *
+ * @param _this Pointer to the 3D base model.
+ * @param material_index Index of the material.
+ * The replacement texture must have the same dimensions and format as the
+ * material texture already stored in the descriptor.
+ *
+ * @param texture_data Lite3D image data, including the image header.
+ */
+void l3_set_material_texture(l3_model_base_t *_this, uint32_t material_index,
+                             void *texture_data);
 
 /**
  * @brief Check if the model is clicked at the specified coordinates.

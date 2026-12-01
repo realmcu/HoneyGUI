@@ -43,7 +43,7 @@ except ImportError:
     GLTF2 = None
 
 
-TOOL_VERSION = 4  # v4: multi-animation g3m format (animation table)
+TOOL_VERSION = 5  # v5: material emissive in g3m descriptor
 
 
 class ModelType:
@@ -278,14 +278,19 @@ def extract_obj_desc(obj_filename: str, bin_filename: str, txt_filename: str):
             f.write(struct.pack('<f', dissolve))
             f.write(struct.pack('<i', illum))
         
-        # Write texture sizes
+        # Write texture sizes (padded up to a 4-byte boundary so that every
+        # texture in the blob starts 4-byte aligned; the firmware loader advances
+        # ptr by this size, so storing the padded size keeps the walk aligned)
         for size in texture_sizes:
-            f.write(struct.pack('<I', size))
-        
-        # Write texture data
+            f.write(struct.pack('<I', (size + (-size % 4)) if size else 0))
+
+        # Write texture data, padding each texture to a 4-byte boundary
         for tex_data in textures:
             if tex_data:
                 f.write(tex_data)
+                pad = -len(tex_data) % 4
+                if pad:
+                    f.write(b'\x00' * pad)
         
         # Update file size (at offset 4: after magic(2) + model_type(1) + version(1))
         file_size = f.tell()
@@ -681,7 +686,7 @@ def extract_gltf_desc(gltf_filename: str, bin_filename: str, txt_filename: str):
             current_offset += animation_count * 16  # sizeof(g3m_animation_on_disk_t)
 
             materials_offset = current_offset
-            current_offset += material_count * 8  # sizeof(g3m_material_on_disk_t)
+            current_offset += material_count * 12  # sizeof(g3m_material_on_disk_t)
             
             textures_offset = current_offset
             current_offset += texture_count * 8  # sizeof(g3m_texture_on_disk_t)
@@ -802,6 +807,10 @@ def extract_gltf_desc(gltf_filename: str, bin_filename: str, txt_filename: str):
                 else:
                     f.write(struct.pack('<BBBB', 255, 255, 255, 255))
                     f.write(struct.pack('<i', -1))
+
+                # Emissive factor: average of glTF RGB, 0 when absent
+                emissive = mat.emissiveFactor or [0.0, 0.0, 0.0]
+                f.write(struct.pack('<f', (emissive[0] + emissive[1] + emissive[2]) / 3.0))
             
             # Write textures
             for offset, size in texture_offsets[:texture_count]:

@@ -13,7 +13,147 @@
 #include "string.h"
 #include "l3_sw_raster.h"
 #include "l3_common.h"
+#include "l3_tria_raster.h"
 
+static inline uint16_t l3_pack_rgb565(uint8_t red, uint8_t green, uint8_t blue)
+{
+    return (uint16_t)(((red & 0xF8) << 8) | ((green & 0xFC) << 3) | ((blue & 0xF8) >> 3));
+}
+
+/* 4x4 Bayer dither for RGB565 packing: hides 5/6/5 quantization bands on
+   smooth gradients. */
+static inline uint16_t l3_pack_rgb565_dither(int x, int y,
+                                             uint8_t red, uint8_t green, uint8_t blue)
+{
+    static const uint8_t bayer4x4[16] =
+    {
+        0, 8, 2, 10,
+        12, 4, 14, 6,
+        3, 11, 1, 9,
+        15, 7, 13, 5
+    };
+
+    int d = (int)bayer4x4[((y & 3) << 2) | (x & 3)] - 8;
+    int r = (int)red + d / 2;
+    int g = (int)green + d / 4;
+    int b = (int)blue + d / 2;
+
+    r = r < 0 ? 0 : (r > 255 ? 255 : r);
+    g = g < 0 ? 0 : (g > 255 ? 255 : g);
+    b = b < 0 ? 0 : (b > 255 ? 255 : b);
+
+    return l3_pack_rgb565((uint8_t)r, (uint8_t)g, (uint8_t)b);
+}
+
+/* Keep the per-pixel shader inlined: armclang -O2 otherwise emits a call
+   for every pixel. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline void l3_apply_pixel_light(uint8_t *red, uint8_t *green,
+                                        uint8_t *blue,
+                                        const l3_normal_span_t *span,
+                                        float screen_x, float screen_y,
+                                        float surface_z,
+                                        const l3_draw_tria_img_t *image)
+{
+    float nx = span->noverz[0] * surface_z;
+    float ny = span->noverz[1] * surface_z;
+    float nz = span->noverz[2] * surface_z;
+    float len_sq = nx * nx + ny * ny + nz * nz;
+
+    if (len_sq < 0.0001f)
+    {
+        return;
+    }
+
+    float inv_len = 1.0f / sqrtf(len_sq);
+    l3_4d_vector_t normal = {nx * inv_len, ny * inv_len, nz * inv_len, 0.0f};
+    float diffuse;
+    float specular;
+    const l3_pixel_shade_t *shade = image->shade;
+    const l3_point_light_t *lighting = shade->light;
+
+    {
+        float px = (screen_x - shade->view_center_x) * surface_z * shade->view_x_factor;
+        float py = (screen_y - shade->view_center_y) * surface_z * shade->view_y_factor;
+        float lx = lighting->position[0] - px;
+        float ly = lighting->position[1] - py;
+        float lz = lighting->position[2] - surface_z;
+        float light_len_sq = lx * lx + ly * ly + lz * lz;
+
+        diffuse = shade->ambient;
+        specular = 0.0f;
+
+        if (light_len_sq > 0.0001f)
+        {
+            float inv_light_len = 1.0f / sqrtf(light_len_sq);
+            lx *= inv_light_len;
+            ly *= inv_light_len;
+            lz *= inv_light_len;
+
+            float ndotl = normal.ux * lx + normal.uy * ly + normal.uz * lz;
+            if (ndotl > 0.0f)
+            {
+                diffuse = fminf(1.0f, diffuse + lighting->diffuse * ndotl);
+
+                if (lighting->specular > 0.0f)
+                {
+                    /* Phong reflection with a fixed view vector (0, 0, -1),
+                       which avoids one extra sqrt per pixel. */
+                    float rz = 2.0f * ndotl * normal.uz - lz;
+                    float rdotv = -rz;
+                    if (rdotv > 0.0f)
+                    {
+                        int power = (int)lighting->shininess;
+                        float spec_pow = 1.0f;
+                        float base = rdotv;
+                        while (power > 0)
+                        {
+                            if (power & 1)
+                            {
+                                spec_pow *= base;
+                            }
+                            base *= base;
+                            power >>= 1;
+                        }
+                        specular = fminf(1.0f, lighting->specular * spec_pow);
+                    }
+                }
+            }
+        }
+    }
+
+    int r = (int)(*red * diffuse + specular * 255.0f + 0.5f);
+    int g = (int)(*green * diffuse + specular * 255.0f + 0.5f);
+    int b = (int)(*blue * diffuse + specular * 255.0f + 0.5f);
+
+    *red = (uint8_t)(r > 255 ? 255 : r);
+    *green = (uint8_t)(g > 255 ? 255 : g);
+    *blue = (uint8_t)(b > 255 ? 255 : b);
+}
+
+// Interpolate the view-space vertex normals for one scanline.
+static void l3_setup_normal_span(l3_normal_span_t *span, float y, float y0, float y1,
+                                 float y2, float xleft, float xright,
+                                 float inv_z0, float inv_z1, float inv_z2,
+                                 const l3_4d_vector_t *n0, const l3_4d_vector_t *n1,
+                                 const l3_4d_vector_t *n2)
+{
+    float nv0[3] = {n0->ux * inv_z0, n0->uy * inv_z0, n0->uz * inv_z0};
+    float nv1[3] = {n1->ux * inv_z1, n1->uy * inv_z1, n1->uz * inv_z1};
+    float nv2[3] = {n2->ux * inv_z2, n2->uy * inv_z2, n2->uz * inv_z2};
+    float y_y0 = y - y0;
+    float inv_y1_y0 = 1.0f / (y1 - y0);
+    float inv_y2_y0 = 1.0f / (y2 - y0);
+
+    for (int i = 0; i < 3; i++)
+    {
+        span->noverz[i] = y_y0 * (nv1[i] - nv0[i]) * inv_y1_y0 + nv0[i];
+        float right = y_y0 * (nv2[i] - nv0[i]) * inv_y2_y0 + nv0[i];
+        span->step[i] = (right - span->noverz[i]) / (xright - xleft);
+    }
+}
 
 
 // Calculate edge properties (slope and intercept)
@@ -143,6 +283,82 @@ static void l3_fill_color_rgb565(float y, float xleft, float xright, float oneov
 
 }
 
+// Fill a solid color with per-pixel point lighting.
+static void l3_fill_color_rgb565_lit(float y, float xleft, float xright,
+                                     float oneoverz, float oneoverz_step,
+                                     const l3_normal_span_t *normal_span,
+                                     const l3_draw_tria_img_t *image,
+                                     float *zbuffer, uint16_t *writebuf, int width,
+                                     uint16_t fill_color)
+{
+    int startX = (int)(xleft + 0.5f);
+    int endX = ((int)(xright + 0.5f) > width) ? width : (int)(xright + 0.5f);
+    l3_normal_span_t span = *normal_span;
+
+    if (startX < 0)
+    {
+        oneoverz += (0 - startX) * oneoverz_step;
+        for (int i = 0; i < 3; i++)
+        {
+            span.noverz[i] += (0 - startX) * span.step[i];
+        }
+        startX = 0;
+    }
+
+    uint8_t base_red = (uint8_t)(((fill_color >> 11) & 0x1F) << 3);
+    uint8_t base_green = (uint8_t)(((fill_color >> 5) & 0x3F) << 2);
+    uint8_t base_blue = (uint8_t)((fill_color & 0x1F) << 3);
+    int rowOffset = (int)y * width;
+
+    if (zbuffer != NULL)
+    {
+        for (int ix = startX; ix < endX; ++ix)
+        {
+            int pixelIdx = ix + rowOffset;
+
+            if (zbuffer[pixelIdx] == 0 || oneoverz > zbuffer[pixelIdx])
+            {
+                zbuffer[pixelIdx] = oneoverz;
+
+                uint8_t red = base_red;
+                uint8_t green = base_green;
+                uint8_t blue = base_blue;
+
+                l3_apply_pixel_light(&red, &green, &blue, &span, (float)ix, y,
+                                     1.0f / oneoverz, image);
+                writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, (int)y, red, green, blue);
+            }
+
+            oneoverz += oneoverz_step;
+            for (int i = 0; i < 3; i++)
+            {
+                span.noverz[i] += span.step[i];
+            }
+        }
+    }
+    else
+    {
+        for (int ix = startX; ix < endX; ++ix)
+        {
+            int pixelIdx = ix + rowOffset;
+
+            uint8_t red = base_red;
+            uint8_t green = base_green;
+            uint8_t blue = base_blue;
+
+            l3_apply_pixel_light(&red, &green, &blue, &span, (float)ix, y,
+                                 1.0f / oneoverz, image);
+            writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, (int)y, red, green, blue);
+
+            oneoverz += oneoverz_step;
+            for (int i = 0; i < 3; i++)
+            {
+                span.noverz[i] += span.step[i];
+            }
+        }
+    }
+}
+
 static void l3_fill_color_argb8888(float y, float xleft, float xright, float oneoverz,
                                    float oneoverz_step, \
                                    float *zbuffer, uint32_t *writebuf, int width, \
@@ -236,7 +452,6 @@ static void l3_fill_color_argb8888(float y, float xleft, float xright, float one
     }
 }
 
-
 static void l3_fill_color_I8(float y, float xleft, float xright, float oneoverz,
                              float oneoverz_step, \
                              float *zbuffer, uint8_t *writebuf, int width, \
@@ -287,7 +502,7 @@ static void l3_fill_texture_rgb565(int y, float xleft, float xright, float oneov
                                    float soverz, float soverz_step, float toverz, float toverz_step, \
                                    float *zbuffer, uint16_t *writebuf, int width, \
                                    l3_img_head_t *src_head, uintptr_t image_addr, uint8_t *palette_data,
-                                   uint16_t light)
+                                   uint16_t flat_shade)
 {
     int startX = (int)(xleft + 0.5f);
     int endX = ((int)(xright + 0.5f) > width) ? width : (int)(xright + 0.5f);
@@ -320,11 +535,11 @@ static void l3_fill_texture_rgb565(int y, float xleft, float xright, float oneov
                 gui_get_source_color(&source_red, &source_green, &source_blue, &source_alpha,
                                      image_addr, srcX + srcY * src_head->w, src_head->type, palette_data);
 
-                if (light < 256)   // flat shading: modulate texel RGB, keep alpha
+                if (flat_shade < 256)   // flat shading: modulate texel RGB, keep alpha
                 {
-                    source_red   = (uint8_t)((source_red   * light) >> 8);
-                    source_green = (uint8_t)((source_green * light) >> 8);
-                    source_blue  = (uint8_t)((source_blue  * light) >> 8);
+                    source_red   = (uint8_t)((source_red   * flat_shade) >> 8);
+                    source_green = (uint8_t)((source_green * flat_shade) >> 8);
+                    source_blue  = (uint8_t)((source_blue  * flat_shade) >> 8);
                 }
 
                 if (source_alpha > 0 && (zbuffer[pixelIdx] == 0 || oneoverz > zbuffer[pixelIdx]))
@@ -380,11 +595,11 @@ static void l3_fill_texture_rgb565(int y, float xleft, float xright, float oneov
                 gui_get_source_color(&source_red, &source_green, &source_blue, &source_alpha,
                                      image_addr, srcX + srcY * src_head->w, src_head->type, palette_data);
 
-                if (light < 256)   // flat shading: modulate texel RGB, keep alpha
+                if (flat_shade < 256)   // flat shading: modulate texel RGB, keep alpha
                 {
-                    source_red   = (uint8_t)((source_red   * light) >> 8);
-                    source_green = (uint8_t)((source_green * light) >> 8);
-                    source_blue  = (uint8_t)((source_blue  * light) >> 8);
+                    source_red   = (uint8_t)((source_red   * flat_shade) >> 8);
+                    source_green = (uint8_t)((source_green * flat_shade) >> 8);
+                    source_blue  = (uint8_t)((source_blue  * flat_shade) >> 8);
                 }
 
                 if (source_alpha > 0)
@@ -423,6 +638,147 @@ static void l3_fill_texture_rgb565(int y, float xleft, float xright, float oneov
     }
 }
 
+// Fill with image data rgb565, per-pixel point lighting
+static void l3_fill_texture_rgb565_lit(int y, float xleft, float xright, float oneoverz,
+                                       float oneoverz_step, \
+                                       float soverz, float soverz_step, float toverz, float toverz_step, \
+                                       const l3_normal_span_t *normal_span, \
+                                       const l3_draw_tria_img_t *light_image, \
+                                       float *zbuffer, uint16_t *writebuf, int width, \
+                                       l3_img_head_t *src_head, uintptr_t image_addr, uint8_t *palette_data)
+{
+    int startX = (int)(xleft + 0.5f);
+    int endX = ((int)(xright + 0.5f) > width) ? width : (int)(xright + 0.5f);
+    l3_normal_span_t span = *normal_span;
+
+    if (startX < 0)
+    {
+        oneoverz += (0 - startX) * oneoverz_step;
+        soverz += (0 - startX) * soverz_step;
+        toverz += (0 - startX) * toverz_step;
+        for (int i = 0; i < 3; i++)
+        {
+            span.noverz[i] += (0 - startX) * span.step[i];
+        }
+        startX = 0;
+    }
+
+    int rowOffset = (int)y * width;
+    uint8_t source_red, source_green, source_blue, source_alpha;
+
+    if (zbuffer != NULL)
+    {
+        for (int ix = startX; ix < endX; ++ix)
+        {
+            float originalZ = 1.0f / oneoverz;
+
+            // Calculate texture coordinates
+            int srcX = (int)(soverz * originalZ * (src_head->w - 1));
+            int srcY = (int)(toverz * originalZ * (src_head->h - 1));
+
+            if (srcX >= 0 && srcX < src_head->w && srcY >= 0 && srcY < src_head->h)
+            {
+                int pixelIdx = ix + rowOffset;
+
+                gui_get_source_color(&source_red, &source_green, &source_blue, &source_alpha,
+                                     image_addr, srcX + srcY * src_head->w, src_head->type, palette_data);
+
+                l3_apply_pixel_light(&source_red, &source_green, &source_blue,
+                                     &span, (float)ix, y, originalZ, light_image);
+
+                if (source_alpha > 0 && (zbuffer[pixelIdx] == 0 || oneoverz > zbuffer[pixelIdx]))
+                {
+                    zbuffer[pixelIdx] = oneoverz;
+
+                    if (source_alpha == 255)
+                    {
+                        // Completely opaque pixel processing
+                        writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, y, source_red, source_green, source_blue);
+                    }
+                    else
+                    {
+                        // Alpha blending for semi-transparent pixels
+                        l3_color_rgb565_t *dst = (l3_color_rgb565_t *)writebuf + pixelIdx;
+                        uint8_t dstR = dst->r << 3;
+                        uint8_t dstG = dst->g << 2;
+                        uint8_t dstB = dst->b << 3;
+
+                        uint8_t inv_alpha = 255 - source_alpha;
+                        uint8_t outR = (source_red * source_alpha + dstR * inv_alpha) / 255;
+                        uint8_t outG = (source_green * source_alpha + dstG * inv_alpha) / 255;
+                        uint8_t outB = (source_blue * source_alpha + dstB * inv_alpha) / 255;
+
+                        writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, y, outR, outG, outB);
+                    }
+                }
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                span.noverz[i] += span.step[i];
+            }
+
+            oneoverz += oneoverz_step;
+            soverz += soverz_step;
+            toverz += toverz_step;
+        }
+    }
+    else
+    {
+        for (int ix = startX; ix < endX; ++ix)
+        {
+            float originalZ = 1.0f / oneoverz;
+
+            // Calculate texture coordinates
+            int srcX = (int)(soverz * originalZ * (src_head->w - 1));
+            int srcY = (int)(toverz * originalZ * (src_head->h - 1));
+
+            if (srcX >= 0 && srcX < src_head->w && srcY >= 0 && srcY < src_head->h)
+            {
+                int pixelIdx = ix + rowOffset;
+
+                gui_get_source_color(&source_red, &source_green, &source_blue, &source_alpha,
+                                     image_addr, srcX + srcY * src_head->w, src_head->type, palette_data);
+
+                l3_apply_pixel_light(&source_red, &source_green, &source_blue,
+                                     &span, (float)ix, y, originalZ, light_image);
+
+                if (source_alpha > 0)
+                {
+                    if (source_alpha == 255)
+                    {
+                        writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, y, source_red, source_green, source_blue);
+                    }
+                    else
+                    {
+                        // Alpha blending for semi-transparent pixels
+                        l3_color_rgb565_t *dst = (l3_color_rgb565_t *)writebuf + pixelIdx;
+                        uint8_t dstR = dst->r << 3;
+                        uint8_t dstG = dst->g << 2;
+                        uint8_t dstB = dst->b << 3;
+
+                        uint8_t inv_alpha = 255 - source_alpha;
+                        uint8_t outR = (source_red * source_alpha + dstR * inv_alpha) / 255;
+                        uint8_t outG = (source_green * source_alpha + dstG * inv_alpha) / 255;
+                        uint8_t outB = (source_blue * source_alpha + dstB * inv_alpha) / 255;
+
+                        writebuf[pixelIdx] = l3_pack_rgb565_dither(ix, y, outR, outG, outB);
+                    }
+                }
+
+            }
+
+            for (int i = 0; i < 3; i++)
+            {
+                span.noverz[i] += span.step[i];
+            }
+
+            oneoverz += oneoverz_step;
+            soverz += soverz_step;
+            toverz += toverz_step;
+        }
+    }
+}
 
 // Fill with image data argb8888
 static void l3_fill_texture_argb8888(int y, float xleft, float xright, float oneoverz,
@@ -548,7 +904,6 @@ static void l3_fill_texture_argb8888(int y, float xleft, float xright, float one
     }
 }
 
-
 static void l3_render_with_color_rgb565(float y, float y0, float y1, float y2, \
                                         float inv_z0, float inv_z1, float inv_z2, \
                                         bool k01infinite, float k01, float b01, \
@@ -567,6 +922,34 @@ static void l3_render_with_color_rgb565(float y, float y0, float y1, float y2, \
     l3_fill_color_rgb565(y, xleft, xright, oneoverz_left, oneoverz_step, zbuffer,
                          (uint16_t *)writebuf, width, fill_color);
 
+}
+
+static void l3_render_with_color_rgb565_lit(float y, float y0, float y1, float y2, \
+                                            float inv_z0, float inv_z1, float inv_z2, \
+                                            bool k01infinite, float k01, float b01, \
+                                            bool k02infinite, float k02, float b02, \
+                                            const l3_4d_vector_t *normal0, \
+                                            const l3_4d_vector_t *normal1, \
+                                            const l3_4d_vector_t *normal2, \
+                                            const l3_draw_tria_img_t *image, \
+                                            float *zbuffer, uint8_t *writebuf, int width, \
+                                            uint16_t fill_color)
+{
+    float xleft, xright, oneoverz_left, oneoverz_step;
+
+    l3_get_z_interpolate(y, y0, y1, y2, \
+                         k01infinite, k01, b01, \
+                         k02infinite, k02, b02, \
+                         inv_z0, inv_z1, inv_z2, \
+                         &xleft, &xright, &oneoverz_left, &oneoverz_step);
+
+    l3_normal_span_t span;
+
+    l3_setup_normal_span(&span, y, y0, y1, y2, xleft, xright,
+                         inv_z0, inv_z1, inv_z2, normal0, normal1, normal2);
+
+    l3_fill_color_rgb565_lit(y, xleft, xright, oneoverz_left, oneoverz_step, &span,
+                             image, zbuffer, (uint16_t *)writebuf, width, fill_color);
 }
 
 static void l3_render_with_color_argb8888(float y, float y0, float y1, float y2, \
@@ -589,7 +972,6 @@ static void l3_render_with_color_argb8888(float y, float y0, float y1, float y2,
 
 }
 
-
 static void l3_render_with_color_I8(float y, float y0, float y1, float y2, \
                                     float inv_z0, float inv_z1, float inv_z2, \
                                     bool k01infinite, float k01, float b01, \
@@ -609,7 +991,6 @@ static void l3_render_with_color_I8(float y, float y0, float y1, float y2, \
                      writebuf, width, fill_color);
 }
 
-
 static void l3_render_with_texture_rgb565(float y, float y0, float y1, float y2, \
                                           float inv_z0, float inv_z1, float inv_z2, \
                                           float soverz0, float soverz1, float soverz2, \
@@ -618,7 +999,7 @@ static void l3_render_with_texture_rgb565(float y, float y0, float y1, float y2,
                                           bool k02infinite, float k02, float b02, \
                                           float *zbuffer, uint8_t *writebuf, int width, \
                                           l3_img_head_t *src_head, uintptr_t image_addr, uint8_t *palette_data,
-                                          uint16_t light)
+                                          uint16_t flat_shade)
 {
     float xleft, xright, oneoverz_left, oneoverz_step, soverz_left, soverz_step, toverz_left,
           toverz_step;
@@ -636,7 +1017,43 @@ static void l3_render_with_texture_rgb565(float y, float y0, float y1, float y2,
     l3_fill_texture_rgb565(y, xleft, xright, oneoverz_left, oneoverz_step,
                            soverz_left, soverz_step, toverz_left, toverz_step,
                            zbuffer, (uint16_t *)writebuf, width,
-                           src_head, image_addr, palette_data, light);
+                           src_head, image_addr, palette_data, flat_shade);
+}
+
+static void l3_render_with_texture_rgb565_lit(float y, float y0, float y1, float y2, \
+                                              float inv_z0, float inv_z1, float inv_z2, \
+                                              float soverz0, float soverz1, float soverz2, \
+                                              float toverz0, float toverz1, float toverz2, \
+                                              const l3_4d_vector_t *normal0, \
+                                              const l3_4d_vector_t *normal1, \
+                                              const l3_4d_vector_t *normal2, \
+                                              const l3_draw_tria_img_t *light_image, \
+                                              bool k01infinite, float k01, float b01, \
+                                              bool k02infinite, float k02, float b02, \
+                                              float *zbuffer, uint8_t *writebuf, int width, \
+                                              l3_img_head_t *src_head, uintptr_t image_addr, uint8_t *palette_data)
+{
+    float xleft, xright, oneoverz_left, oneoverz_step, soverz_left, soverz_step, toverz_left,
+          toverz_step;
+    l3_normal_span_t span;
+
+    l3_get_z_s_t_interpolate(y, y0, y1, y2, \
+                             k01infinite, k01, b01, \
+                             k02infinite, k02, b02, \
+                             inv_z0, inv_z1, inv_z2, \
+                             soverz0, soverz1, soverz2, \
+                             toverz0, toverz1, toverz2, \
+                             &xleft, &xright, &oneoverz_left, &oneoverz_step, \
+                             &soverz_left, &soverz_step, &toverz_left, &toverz_step);
+
+    l3_setup_normal_span(&span, y, y0, y1, y2, xleft, xright,
+                         inv_z0, inv_z1, inv_z2, normal0, normal1, normal2);
+
+    l3_fill_texture_rgb565_lit(y, xleft, xright, oneoverz_left, oneoverz_step,
+                               soverz_left, soverz_step, toverz_left, toverz_step,
+                               &span, light_image,
+                               zbuffer, (uint16_t *)writebuf, width,
+                               src_head, image_addr, palette_data);
 }
 
 static void l3_render_with_texture_argb8888(float y, float y0, float y1, float y2, \
@@ -698,11 +1115,24 @@ static void l3_render_triangle_half(l3_draw_tria_img_t *image,
     if (image->fill_type == L3_FILL_COLOR_RGB565)
     {
         uint16_t fill_color = *((uint16_t *)image->fill_data);
-        for (float y = y_start; y <= y_end; y++)
+        if (image->shade != NULL)
         {
-            l3_render_with_color_rgb565(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
-                                        k01infinite, k01, b01, k02infinite, k02, b02,
-                                        zbuffer, writebuf, width, fill_color);
+            for (float y = y_start; y <= y_end; y++)
+            {
+                l3_render_with_color_rgb565_lit(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
+                                                k01infinite, k01, b01, k02infinite, k02, b02,
+                                                &p0->normal, &p1->normal, &p2->normal, image,
+                                                zbuffer, writebuf, width, fill_color);
+            }
+        }
+        else
+        {
+            for (float y = y_start; y <= y_end; y++)
+            {
+                l3_render_with_color_rgb565(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
+                                            k01infinite, k01, b01, k02infinite, k02, b02,
+                                            zbuffer, writebuf, width, fill_color);
+            }
         }
     }
     else if (image->fill_type == L3_FILL_COLOR_I8)
@@ -751,13 +1181,29 @@ static void l3_render_triangle_half(l3_draw_tria_img_t *image,
 
         if (image->fill_type == L3_FILL_IMAGE_RGB565)
         {
-            uint16_t light = image->light ? image->light : 256;   // 0 = unset -> full bright
-            for (float y = y_start; y <= y_end; y++)
+            if (image->shade != NULL)
             {
-                l3_render_with_texture_rgb565(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
-                                              soverz0, soverz1, soverz2, toverz0, toverz1, toverz2,
-                                              k01infinite, k01, b01, k02infinite, k02, b02,
-                                              zbuffer, writebuf, width, src_head, image_addr, palette_data, light);
+                for (float y = y_start; y <= y_end; y++)
+                {
+                    l3_render_with_texture_rgb565_lit(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
+                                                      soverz0, soverz1, soverz2, toverz0, toverz1, toverz2,
+                                                      &p0->normal, &p1->normal, &p2->normal,
+                                                      image,
+                                                      k01infinite, k01, b01, k02infinite, k02, b02,
+                                                      zbuffer, writebuf, width, src_head, image_addr, palette_data);
+                }
+            }
+            else
+            {
+                uint16_t flat_shade = image->flat_shade;
+                for (float y = y_start; y <= y_end; y++)
+                {
+                    l3_render_with_texture_rgb565(y, y0, y1, y2, inv_z0, inv_z1, inv_z2,
+                                                  soverz0, soverz1, soverz2, toverz0, toverz1, toverz2,
+                                                  k01infinite, k01, b01, k02infinite, k02, b02,
+                                                  zbuffer, writebuf, width, src_head, image_addr, palette_data,
+                                                  flat_shade);
+                }
             }
         }
         else

@@ -304,15 +304,25 @@ typedef struct l3_camera
 } l3_camera_t;
 
 
-typedef struct l3_light
+typedef struct l3_point_light
 {
-    bool initialized;
-    float included_angle;
-    float blend_ratio;
-    l3_4d_point_t position;
-    l3_4d_point_t targetDirection;
-    l3_color_argb8888_t color;
-} l3_light_t;
+    bool enabled;
+    float ambient;
+    float diffuse;
+    float specular;
+    float shininess;
+    float position[3];   // View-space light position
+} l3_point_light_t;
+
+typedef struct l3_pixel_shade
+{
+    const l3_point_light_t *light;  /* Points to l3_model_base_t.lighting */
+    float ambient;                  /* Lighting ambient + material emissive, pre-clamped */
+    float view_center_x;            /* Viewport centre on screen, X in pixels */
+    float view_center_y;            /* Viewport centre on screen, Y in pixels */
+    float view_x_factor;            /* Screen offset to view-space scale, X */
+    float view_y_factor;            /* Screen offset to view-space scale, Y */
+} l3_pixel_shade_t;
 
 typedef struct l3_img_head
 {
@@ -359,7 +369,8 @@ typedef struct l3_draw_tria_img
 
     void *fill_data;
     L3_FILL_TYPE fill_type;
-    uint16_t light;   // flat shading factor for texture fill, Q8 (256 = full bright, 0 = unset -> full)
+    uint16_t flat_shade;            /* Q8 brightness when lighting is off, 256 = full */
+    const l3_pixel_shade_t *shade;  /* Per-pixel lighting context, NULL = flat shading */
 } l3_draw_tria_img_t;
 
 typedef struct l3_rect
