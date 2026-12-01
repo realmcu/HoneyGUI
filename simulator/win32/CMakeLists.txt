@@ -19,25 +19,43 @@ project(HoneyGUI)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-execute_process(
-    COMMAND ${Python3_EXECUTABLE}
-            ${CMAKE_SOURCE_DIR}/../../tool/convert_dot_config_to.py
-            ${CMAKE_SOURCE_DIR}/.config
-            ${CMAKE_SOURCE_DIR}/config.cmake
-    RESULT_VARIABLE result
-    ERROR_VARIABLE error_output
-    OUTPUT_VARIABLE output
-)
+get_filename_component(GUI_REPO_ROOT "${CMAKE_SOURCE_DIR}/../.." ABSOLUTE)
+set(GUI_DOT_CONFIG "${CMAKE_SOURCE_DIR}/.config")
+set(GUI_CONFIG_CMAKE "${CMAKE_BINARY_DIR}/config.cmake")
 
-# Check result of the process
-if(result)
-    message(FATAL_ERROR "Python script failed with error: ${error_output}")
-else()
-    message(STATUS "Python script output: ${output}")
+# Re-run configure when the selection changes; otherwise an incremental build
+# keeps compiling the previous demo.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GUI_DOT_CONFIG}")
+if(EXISTS "${GUI_REPO_ROOT}/example/Kconfig")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${GUI_REPO_ROOT}/example/Kconfig")
 endif()
 
-# Include the generated config
-include(${CMAKE_SOURCE_DIR}/config.cmake)
+# Prints the selected demo and stops when it cannot be built.
+execute_process(
+    COMMAND ${Python3_EXECUTABLE}
+            ${GUI_REPO_ROOT}/tool/config_summary.py
+            ${GUI_DOT_CONFIG}
+            ${GUI_REPO_ROOT}/example
+    RESULT_VARIABLE result
+)
+if(result)
+    message(FATAL_ERROR "HoneyGUI configuration check failed, see above.")
+endif()
+
+execute_process(
+    COMMAND ${Python3_EXECUTABLE}
+            ${GUI_REPO_ROOT}/tool/convert_dot_config_to.py
+            ${GUI_DOT_CONFIG}
+            ${GUI_CONFIG_CMAKE}
+    RESULT_VARIABLE result
+    ERROR_VARIABLE error_output
+)
+if(result)
+    message(FATAL_ERROR "convert_dot_config_to.py failed: ${error_output}")
+endif()
+
+include(${GUI_CONFIG_CMAKE})
 
 # Screen size and demo-specific definitions are set in each application's CMakeLists.txt
 
@@ -102,18 +120,11 @@ endif()
 
 add_subdirectory(../../realgui realgui)
 
-# example/ is a submodule. A build without it is engine-only, which is a
-# legitimate configuration, so this warns instead of failing -- but it must not
-# pass silently, or a .config that selects a demo ends up linking an engine-only
-# binary that looks like a successful build. Each demo gates its own sources on
-# its own CONFIG_ option, so adding the whole tree compiles only what was
-# selected.
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../example/CMakeLists.txt)
+# example/ is a submodule and may be absent; that is fine for an engine-only
+# .config, and config_summary.py already failed configure if a demo was
+# selected. Each demo gates its own sources on its own CONFIG_ option.
+if(EXISTS ${GUI_REPO_ROOT}/example/CMakeLists.txt)
     add_subdirectory(../../example example)
-else()
-    message(WARNING
-        "example/ is empty, so no demo will be built. "
-        "Run 'git submodule update --init' to get the demos.")
 endif()
 
 add_subdirectory(../../lib/sim sim)

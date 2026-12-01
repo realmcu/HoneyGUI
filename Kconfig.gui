@@ -16,10 +16,11 @@ menuconfig REALTEK_HONEYGUI
 if REALTEK_HONEYGUI
 
 # The demo choice lives with the demos, in the example submodule, so adding a
-# demo there is all it takes to make it selectable. osource is the optional
-# form of source: when the submodule is not initialized the file is simply
-# absent and no demo appears in menuconfig.
-osource "example/Kconfig"
+# demo there is all it takes to make it selectable. When the submodule is not
+# initialized the file is absent and no demo appears in menuconfig.
+# Keep orsource (relative to this file): osource resolves against $srctree or
+# the CWD, so menuconfig run from simulator/win32 silently loses every demo.
+orsource "example/Kconfig"
 
 # Set by whichever demo the choice above selects. Defined here rather than in
 # example/Kconfig so the symbol always exists: the build systems use it to tell

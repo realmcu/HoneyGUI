@@ -69,6 +69,7 @@ lib/gui_engine.uvguix.*
 # Generated config headers
 simulator/win32/hgconfig.h
 simulator/win32/cconfig.h
+simulator/win32/config.cmake
 hgconfig.h
 
 # Build artifacts

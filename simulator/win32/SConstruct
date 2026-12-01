@@ -13,11 +13,18 @@ EXAMPLE_ROOT = os.path.join(PROJECT_ROOT, 'example')
 
 sys.path.append(TOOL_ROOT)
 sys.path.append(EXAMPLE_ROOT)
+sys.path.append(os.path.join(PROJECT_ROOT, 'tool'))
 try:
     from building import *
 except:
     print('Cannot found Scons tool root directory, please check TOOL_ROOT')
     exit(-1)
+import config_summary
+
+# Say what this build is for before anything else: the demo comes from a
+# submodule, and an empty one used to yield an engine-only binary silently.
+if not GetOption('clean') and not config_summary.report('.config', EXAMPLE_ROOT):
+    Exit(1)
 
 is_windows_target = menu_config.TARGET_OS == 'windows'
 TARGET = 'gui.exe' if is_windows_target else 'gui'
@@ -107,18 +114,13 @@ def ourspawn(sh, escape, cmd, args, e):
 if is_windows_target and sys.platform == 'win32':
     env['SPAWN'] = ourspawn
 
-# Include app SConscripts. The engine and the simulator libraries are part of
-# this repository; example/ is a submodule, so it may not be checked out. Say
-# so, because the build otherwise succeeds with an engine-only binary and no
-# hint at all about the demos that are missing.
+# Include app SConscripts. example/ is a submodule and may be absent; that is
+# fine for an engine-only .config, and config_summary already stopped a build
+# whose .config selects a demo.
 for path in [RTK_GUI_ENGINE, GUI_EXAMPLE, GUI_SIM_LIBS]:
     sconscript = os.path.join(path, 'SConscript')
     if os.path.exists(sconscript):
         objs.extend(SConscript(sconscript))
-    elif path == GUI_EXAMPLE:
-        print('WARNING: %s is empty, so no demo will be built.\n'
-              "         Run 'git submodule update --init' to get the demos."
-              % GUI_EXAMPLE)
 
 # Platform-specific libraries
 if is_windows_target:
