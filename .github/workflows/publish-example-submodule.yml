@@ -1,0 +1,76 @@
+name: Publish example submodule
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [examples-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-example-submodule
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Patch main with the example submodule
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add example submodule to main
+        id: publish
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+
+          # The published main carries one generated commit on top of Gerrit
+          # main, so the base is either main itself or main^.
+          base_of() {
+              local sha=$(git rev-parse "$1")
+              if [ "$(git ls-tree "$sha" example | cut -d' ' -f1)" = 160000 ] \
+                      && git cat-file -e "$sha:.gitmodules" 2>/dev/null; then
+                  git rev-parse "$sha^"
+              else
+                  printf '%s\n' "$sha"
+              fi
+          }
+
+          for attempt in 1 2 3; do
+              git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+              current=$(git rev-parse origin/main)
+              base=$(base_of origin/main)
+              sha=$(BASE_REF="$base" sh script/publish_example_submodule.sh)
+              examples=$(git ls-tree "$sha" example | cut -d' ' -f3)
+              if [ "$sha" = "$current" ]; then
+                  echo "main already points at examples $examples"
+                  exit 0
+              fi
+              echo "composed $sha on top of $base for examples $examples"
+              if git push --force-with-lease=refs/heads/main:"$current" \
+                      origin "$sha:refs/heads/main"; then
+                  echo "changed=true" >> "$GITHUB_OUTPUT"
+                  echo "sha=$sha" >> "$GITHUB_OUTPUT"
+                  exit 0
+              fi
+              echo "main moved while publishing, retrying"
+              sleep 3
+          done
+          exit 1
+
+      # Best effort: the mirror host also syncs Gitee and is the reliable
+      # path, but a direct push keeps Gitee current without waiting for it.
+      - name: Mirror Gitee
+        if: steps.publish.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          timeout 120 git push --force \
+              "https://oauth2:${{ secrets.GITEE_TOKEN }}@gitee.com/realmcu/HoneyGUI.git" \
+              "${{ steps.publish.outputs.sha }}:refs/heads/main" \
+              || echo "Gitee push failed; the mirror host will catch up"
