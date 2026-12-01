@@ -1,0 +1,50 @@
+name: Publish example submodule
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-example-submodule
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Patch main with the example submodule
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add example submodule to main
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+
+          # The sync script may already publish a main that carries the
+          # submodule; then there is nothing to do.
+          if [ "$(git ls-tree origin/main example | cut -d' ' -f1)" = 160000 ] \
+                  && git cat-file -e origin/main:.gitmodules 2>/dev/null; then
+              echo "main already carries example as a submodule"
+              exit 0
+          fi
+
+          for attempt in 1 2 3; do
+              git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
+              base=$(git rev-parse origin/main)
+              sha=$(sh script/publish_example_submodule.sh)
+              echo "composed $sha on top of $base"
+              if git push --force-with-lease=refs/heads/main:"$base" \
+                      origin "$sha:refs/heads/main"; then
+                  exit 0
+              fi
+              echo "main moved while publishing, retrying"
+              sleep 3
+          done
+          exit 1

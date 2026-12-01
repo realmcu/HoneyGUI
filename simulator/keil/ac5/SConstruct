@@ -1,0 +1,62 @@
+import os
+import sys
+import menu_config
+from SCons.Script import *
+
+TOOL_ROOT="../../../tool/scons-tool"
+
+sys.path = sys.path + [os.path.join(TOOL_ROOT, '')]
+try:
+    from building import *
+except:
+    print('Cannot found Scons tool root directory, please check TOOL_ROOT')
+    exit(-1)
+
+
+TARGET = 'gui.' + menu_config.TARGET_EXT
+
+
+env = Environment(tools = ['mingw'],
+                  CC=menu_config.CC, CCFLAGS = menu_config.CFLAGS,
+                  LINKFLAGS = menu_config.LFLAGS)
+
+
+
+
+
+RTK_GUI_ENGINE = os.path.abspath('./../../../realgui/')
+GUI_EXAMPLE = os.path.abspath('./../../../example/')
+PLATFORM = menu_config.PLATFORM
+
+Export('PLATFORM')
+
+Export('TOOL_ROOT')
+Export('RTK_GUI_ENGINE')
+Export('env')
+
+print('TOOL ROOT = ' + TOOL_ROOT)
+
+
+# prepare building environment
+objs = PrepareBuilding(env, TOOL_ROOT, has_libcpu=False)
+
+
+# include app
+objs.extend(SConscript(os.path.join(RTK_GUI_ENGINE, 'SConscript')))
+# example/ is a submodule: a build that selects no demo works without it, but a
+# build that selects one cannot be honoured without it. See the same check in
+# simulator/win32/SConstruct for why this is an error and not a skip.
+_example_sconscript = os.path.join(GUI_EXAMPLE, 'SConscript')
+if os.path.exists(_example_sconscript):
+    objs.extend(SConscript(_example_sconscript))
+elif GetDepend('CONFIG_REALTEK_BUILD_EXAMPLE_ANY'):
+    sys.stderr.write(
+        'ERROR: this .config selects a demo, but %s is empty.\n'
+        "       Run 'git submodule update --init' and build again.\n"
+        % GUI_EXAMPLE)
+    sys.exit(1)
+
+# bsp_vdir = 'build'
+
+# make a building
+DoBuilding(TARGET, objs)
