@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compose the published main: Gerrit main plus example/ as a submodule.
+# Compose a published branch: the Gerrit branch plus example/ as a submodule.
 #
 # Gerrit must not carry a submodule, but the public mirrors should. This
 # script builds one commit on top of a base ref that adds only .gitmodules
@@ -13,7 +13,8 @@
 # Environment:
 #   BASE_REF      base commit (default origin/main)
 #   EXAMPLES_URL  examples repository (default GitHub)
-#   EXAMPLES_REF  examples ref (default refs/heads/master)
+#   EXAMPLES_BRANCH  examples branch (default master)
+#   EXAMPLES_REF  examples ref (default refs/heads/$EXAMPLES_BRANCH)
 #
 # Usage: publish_example_submodule.sh
 
@@ -21,7 +22,8 @@ set -eu
 
 base=${BASE_REF:-origin/main}
 examples_url=${EXAMPLES_URL:-https://github.com/realmcu/HoneyGUI-examples.git}
-examples_ref=${EXAMPLES_REF:-refs/heads/master}
+examples_branch=${EXAMPLES_BRANCH:-master}
+examples_ref=${EXAMPLES_REF:-refs/heads/$examples_branch}
 
 base_sha=$(git rev-parse --verify "$base^{commit}")
 examples_sha=$(git ls-remote "$examples_url" "$examples_ref" | cut -f1 | head -n 1)
@@ -34,8 +36,8 @@ fi
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
-blob=$(printf '[submodule "example"]\n\tpath = example\n\turl = ../HoneyGUI-examples\n\tbranch = master\n' \
-    | git hash-object -w --stdin)
+blob=$(printf '[submodule "example"]\n\tpath = example\n\turl = ../HoneyGUI-examples\n\tbranch = %s\n' \
+    "$examples_branch" | git hash-object -w --stdin)
 
 GIT_INDEX_FILE=$tmp git read-tree "$base_sha"
 GIT_INDEX_FILE=$tmp git update-index --add --cacheinfo 100644 "$blob" .gitmodules
