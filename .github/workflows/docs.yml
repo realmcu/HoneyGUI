@@ -1,8 +1,8 @@
 name: Deploy Documentation
 
 on:
-  push:
-    branches: [master]
+  # Pages is a single deployment for the repository; nano must not
+  # overwrite the main site. Run this manually if nano docs are needed.
   workflow_dispatch:
 
 permissions:
