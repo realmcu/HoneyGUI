@@ -27,7 +27,7 @@ env["BUILD_SCRIPT_PATH"] = BuildScript_Home
 @Field def HONEYGUI_RELAVE_PATH_TO_WORKSPACE = null
 
 @Field def branch_name_list = [
-    "master": [
+    "main": [
         "manifest": "bb2ultra\\rtl87x3g\\rtl8783gbf-evb-honeygui.yml",
         "repo": "HoneyGUI",
         "script_path": "zephyrproject\\modules\\honeygui\\script",
