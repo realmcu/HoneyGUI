@@ -157,7 +157,7 @@ def check_repo(repo_name):
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='master test build script')
+    parser = argparse.ArgumentParser(description='nano test build script')
     parser.add_argument('buildType', choices=['CI', 'Nightly', 'Release', 'FreeStyle'], help='set the build tpye')
     parser.add_argument('--triggeredBy', default='gerrit', choices=['gerrit', 'USER', 'TIMER', 'SCM','HRL_Tool_CI','HRL_Tool_Release', "HRS_Tool_CI", "HRS_Tool_Release"])
     parser.add_argument('--binDir', help='build output dir')

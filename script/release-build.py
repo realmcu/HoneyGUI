@@ -413,7 +413,7 @@ def push_ali_cloud_server_version():
     version = os.getenv("Release_Version")
     honeygui_path = "HoneyGUI"
     version_rule = r'(v\d+\.\d+\.\d+\.\d+)(\.\w+)*'
-    if not re.search(version_rule, version) and version not in ["master", "latest"]:
+    if not re.search(version_rule, version) and version not in ["nano", "master", "latest"]:
         sys.exit("Please check release version")
     if os.getenv("Update_Latest_Verion") == "true":
         update_latest_version = True

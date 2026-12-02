@@ -7,8 +7,29 @@ properties([buildDiscarder(logRotator(artifactDaysToKeepStr: '60', artifactNumTo
 
 """)])])
 
-// Skip test for bypassed or deprecated branches
-// Each item contains Branch name, Status and Reason
+@Field def BuildScript_Home = "${SRC_HOME}\\build"
+@Field def BuildScript_Project = "HoneyRepo/build"
+@Field def BuildScript_Branch = "v2"
+env["BUILD_SCRIPT_PATH"] = BuildScript_Home
+@Field def is_SD = false
+@Field def Temp_Dir = "temp"
+
+// assigned in set_west_project_env(), used at top level
+@Field def HONEYGUI_BRANCH_NAME = null
+@Field def HONEYGUI_ABSPATH = null
+@Field def HONEYGUI_RELAVE_PATH_TO_WORKSPACE = null
+
+@Field def branch_name_list = [
+    "nano": [
+        "manifest": "bb2ultra\\rtl87x3g\\rtl8783gbf-evb-honeygui-nano.yml",
+        "repo": "HoneyGUI",
+        "script_path": "zephyrproject\\modules\\honeygui\\script",
+        "project":"HoneyGui",
+        "stream":"gui-engine-nano",
+        "view_id":"-1"
+    ]
+]
+
 
 def emptyFolder(folderName){
     if (fileExists("${folderName}")){
@@ -19,11 +40,11 @@ def emptyFolder(folderName){
     }
 }
 
-@Field def BRANCH_NAME = "guiEngine-master"
+@Field def BRANCH_NAME = "guiEngine-nano"
 @Field def COV_VIEW_MAP = [
-    "guiEngine-master":[
+    "guiEngine-nano":[
         "project":"HoneyGui",
-        "stream":"gui-engine-master",
+        "stream":"gui-engine-nano",
         "view_id":"-1"
     ]
 ]
