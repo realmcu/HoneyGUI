@@ -37,22 +37,11 @@ config REALTEK_BUILD_LETTER_SHELL
     help
       HoneyGUI Enable LetterShell
 
-config REALTEK_BUILD_MONKEY_TEST
-    bool "Enable Monkey Test Log"
+config REALTEK_H264BSD
+    bool "Enable H264BSD decoder"
     default n
     help
-      HoneyGUI Enable Monkey Test Log
-
-config REALTEK_H264_DECODER
-            bool "Enable REALTEK_H264_DECODER support"
-            default n
-
-        if REALTEK_H264_DECODER
-
-            config REALTEK_H264BSD
-                bool "Enable REALTEK H264BSD"
-
-        endif
+      HoneyGUI Enable the h264bsd software H.264 decoder
 
 config REALTEK_BUILD_GUI_BOX2D
     bool "Enable Box2D"
@@ -70,7 +59,6 @@ config REALTEK_BUILD_XML_LOADER
     bool "Enable XML Loader"
     default n
     select REALTEK_BUILD_LITE3D
-    select REALTEK_H264_DECODER
     select REALTEK_GUI_WIDGET_VIEW
     select REALTEK_GUI_WIDGET_LIST
     select REALTEK_GUI_WIDGET_GEOMETRY

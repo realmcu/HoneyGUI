@@ -119,7 +119,6 @@ All widgets inherit from `gui_obj_t` base object. Major widget types:
 - `gui_list` - Scrollable lists
 - `gui_canvas` - Custom drawing canvas
 - `gui_svg` - SVG vector graphics
-- `gui_lottie` - Lottie animation
 - `gui_lite3d` - 3D rendering integration
 - `gui_particle` - Particle effects
 - `gui_glass` - Glass/blur effects
