@@ -132,6 +132,11 @@ static void gui_img_draw_cb(gui_obj_t *obj)
     gui_img_t *_this = (gui_img_t *)obj;
     struct gui_dispdev *dc = gui_get_dc();
 
+    if (_this->draw_img == NULL || _this->draw_img->opacity_value == 0)
+    {
+        return;
+    }
+
     // cache img to buffer
 
     draw_img_cache(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type, _this->src_data);
