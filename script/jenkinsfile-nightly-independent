@@ -25,7 +25,11 @@ env["BUILD_SCRIPT_PATH"] = BuildScript_Home
         "repo": "HoneyGUI",
         "script_path": "zephyrproject\\modules\\honeygui\\script",
         "project":"HoneyGui",
+<<<<<<< HEAD   (25534b Script-CI: enable ci build, no test)
         "stream":"gui-engine-nano",
+=======
+        "stream":"gui-engine-main",
+>>>>>>> CHANGE (7ad40c Script-CI: default set TV+1 after build)
         "view_id":"-1"
     ]
 ]

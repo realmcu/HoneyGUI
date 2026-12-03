@@ -104,9 +104,9 @@ ci_check_config = {
                 "fail-fast": True,
                 "gerrit-label": True
             },
-            "Test-Request": {
+            "Test-Verified": {
                 "function": None,
-                "label-value": True,
+                "label-value": '+1',
                 "fail-fast": True,
                 "gerrit-label": True,
                 "ignore-if-set": True # if this label is already set, then ignore this step, only take effect when funciton is None
