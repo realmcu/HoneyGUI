@@ -271,7 +271,7 @@ int gui_default_font_init(void)
     /* Register default font to font library */
     FONT_LIB_NODE *node = gui_font_lib_register(
                               (uint8_t *)default_font_bitmap,
-                              24,  /* font size */
+                              18,  /* font size */
                               FONT_SRC_MEMADDR,
                               GUI_FONT_SRC_BMP,
                               NULL,  /* no cached data for MEM mode */
@@ -281,7 +281,7 @@ int gui_default_font_init(void)
     {
         /* Set high reference count to prevent accidental release */
         node->ref_count = 0xFFFF;
-        gui_log("Default font initialized (size=16, type=BMP)\n");
+        gui_log("Default font initialized (size=18, type=BMP)\n");
         return 0;
     }
     else

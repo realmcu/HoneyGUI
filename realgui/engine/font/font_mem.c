@@ -932,13 +932,18 @@ void gui_font_get_dot_info(gui_text_t *text)
                     chr[chr_i].advance = text->font_height / 4;
 #endif
                 }
-#if !ENABLE_FONT_V3_TYPO
+#if ENABLE_FONT_V3_TYPO
+                else if (chr[chr_i].unicode == 0x20 && !typo_ctx.is_v3)
+#else
                 else if (chr[chr_i].unicode == 0x20)
-                {
-                    chr[chr_i].char_w = text->font_height / 4;
-                    chr[chr_i].char_h = text->font_height / 4;
-                }
 #endif
+                {
+                    /* V1 crop fonts carry no advance for the ink-less space. */
+                    uint16_t space_w = text->space_width > 0 ?
+                                       text->space_width : (uint16_t)((text->font_height + 3) / 4);
+                    chr[chr_i].char_w = space_w;
+                    chr[chr_i].char_h = space_w;
+                }
                 else if (chr[chr_i].unicode == 0x0A)
                 {
                     line_flag ++;
@@ -1023,7 +1028,7 @@ void gui_font_get_dot_info(gui_text_t *text)
                     }
                 }
 #if ENABLE_FONT_V3_TYPO
-                all_char_w += chr[chr_i].advance;
+                all_char_w += typo_ctx.is_v3 ? chr[chr_i].advance : chr[chr_i].char_w;
 #else
                 all_char_w += chr[chr_i].char_w;
 #endif
@@ -1048,13 +1053,18 @@ void gui_font_get_dot_info(gui_text_t *text)
                         chr[chr_i].advance = text->font_height / 4;
 #endif
                     }
-#if !ENABLE_FONT_V3_TYPO
+#if ENABLE_FONT_V3_TYPO
+                    else if (chr[chr_i].unicode == 0x20 && !typo_ctx.is_v3)
+#else
                     else if (chr[chr_i].unicode == 0x20)
-                    {
-                        chr[chr_i].char_w = text->font_height / 4;
-                        chr[chr_i].char_h = text->font_height / 4;
-                    }
 #endif
+                    {
+                        /* V1 crop fonts carry no advance for the ink-less space. */
+                        uint16_t space_w = text->space_width > 0 ?
+                                           text->space_width : (uint16_t)((text->font_height + 3) / 4);
+                        chr[chr_i].char_w = space_w;
+                        chr[chr_i].char_h = space_w;
+                    }
                     else if (chr[chr_i].unicode == 0x0A)
                     {
                         line_flag ++;
@@ -1138,7 +1148,7 @@ void gui_font_get_dot_info(gui_text_t *text)
                         }
                     }
 #if ENABLE_FONT_V3_TYPO
-                    all_char_w += chr[chr_i].advance;
+                    all_char_w += typo_ctx.is_v3 ? chr[chr_i].advance : chr[chr_i].char_w;
 #else
                     all_char_w += chr[chr_i].char_w;
 #endif
@@ -1177,13 +1187,18 @@ void gui_font_get_dot_info(gui_text_t *text)
                     chr[chr_i].advance = text->font_height / 4;
 #endif
                 }
-#if !ENABLE_FONT_V3_TYPO
+#if ENABLE_FONT_V3_TYPO
+                else if (chr[chr_i].unicode == 0x20 && !typo_ctx.is_v3)
+#else
                 else if (chr[chr_i].unicode == 0x20)
-                {
-                    chr[chr_i].char_w = text->font_height / 4;
-                    chr[chr_i].char_h = text->font_height / 4;
-                }
 #endif
+                {
+                    /* V1 crop fonts carry no advance for the ink-less space. */
+                    uint16_t space_w = text->space_width > 0 ?
+                                       text->space_width : (uint16_t)((text->font_height + 3) / 4);
+                    chr[chr_i].char_w = space_w;
+                    chr[chr_i].char_h = space_w;
+                }
                 else if (chr[chr_i].unicode == 0x0A)
                 {
                     line_flag ++;
@@ -1253,13 +1268,18 @@ void gui_font_get_dot_info(gui_text_t *text)
                         chr[chr_i].char_w = 0;
                         chr[chr_i].char_h = 0;
                     }
-#if !ENABLE_FONT_V3_TYPO
+#if ENABLE_FONT_V3_TYPO
+                    else if (chr[chr_i].unicode == 0x20 && !typo_ctx.is_v3)
+#else
                     else if (chr[chr_i].unicode == 0x20)
-                    {
-                        chr[chr_i].char_w = text->font_height / 4;
-                        chr[chr_i].char_h = text->font_height / 4;
-                    }
 #endif
+                    {
+                        /* V1 crop fonts carry no advance for the ink-less space. */
+                        uint16_t space_w = text->space_width > 0 ?
+                                           text->space_width : (uint16_t)((text->font_height + 3) / 4);
+                        chr[chr_i].char_w = space_w;
+                        chr[chr_i].char_h = space_w;
+                    }
                     else if ((emoji_rc = gui_font_try_load_emoji(&chr[chr_i], text, emoji_baseline_px,
                                                                  unicode_buf, &uni_i,
                                                                  unicode_len)) != GUI_EMOJI_LOAD_NOT_EMOJI)
