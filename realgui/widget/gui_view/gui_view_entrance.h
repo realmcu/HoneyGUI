@@ -71,7 +71,11 @@ typedef struct
     uint8_t  auto_replay;   /* 0: play once, use restart() to replay. */
 } gui_view_entrance_options_t;
 
-/** @brief Starter for a partial gui_view_entrance_options_t. */
+/**
+ * @brief Starter for a partial gui_view_entrance_options_t.
+ *
+ * @hideinitializer
+ */
 // *INDENT-OFF*
 #define GUI_VIEW_ENTRANCE_OPTIONS_DEFAULT               \
     {                                                   \
