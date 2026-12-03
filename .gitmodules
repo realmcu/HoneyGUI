@@ -1,0 +1,4 @@
+[submodule "example"]
+	path = example
+	url = ../HoneyGUI-examples
+	branch = nano
