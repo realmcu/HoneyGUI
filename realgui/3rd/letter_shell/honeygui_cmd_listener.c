@@ -38,7 +38,9 @@ static void cmd_subscribe(int argc, char *argv[])
         gui_log("Usage: subscribe <topic>\n");
         return;
     }
+    GUI_DEPRECATED_WARN_BEGIN
     gui_msg_subscribe((gui_obj_t *)0x1234, argv[1], test_listener_cb);
+    GUI_DEPRECATED_WARN_END
     gui_log("Subscribed to topic: %s\n", argv[1]);
 }
 SHELL_EXPORT_CMD(
@@ -57,7 +59,9 @@ static void cmd_publish(int argc, char *argv[])
     }
 
     char *msg = (argc > 2) ? argv[2] : "test message";
+    GUI_DEPRECATED_WARN_BEGIN
     gui_msg_publish(argv[1], msg, strlen(msg));
+    GUI_DEPRECATED_WARN_END
     gui_log("Published to topic: %s\n", argv[1]);
 }
 SHELL_EXPORT_CMD(
@@ -74,7 +78,9 @@ static void cmd_unsubscribe(int argc, char *argv[])
         gui_log("Usage: unsubscribe <topic>\n");
         return;
     }
+    GUI_DEPRECATED_WARN_BEGIN
     gui_msg_unsubscribe((gui_obj_t *)0x1234, argv[1]);
+    GUI_DEPRECATED_WARN_END
     gui_log("Unsubscribed from topic: %s\n", argv[1]);
 }
 SHELL_EXPORT_CMD(

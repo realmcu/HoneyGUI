@@ -1,8 +1,12 @@
 public_api_review_config:
-  release_scope: sdk   # sdk or module， module: only used by other modules; sdk: publish in sdk release package
+  release_scope: sdk   # sdk or module; module: only used by other modules; sdk: publish in sdk release package
   rules:
-    - glob_paths:   # glob patterns, same as .gitignore; supports ** globbing
-        - 'include/**/public_api.h'
-        - 'include/public_api/*.h'
+    - glob_paths:   # Core object model and shared type definitions
+        - 'realgui/core/*.h'
+        - 'realgui/gui_version.h'
       required_reviewers:
-        - catherine_guo
+        - howie_wang
+    - glob_paths:   # Application-facing API served by the GUI server
+        - 'realgui/server/*.h'
+      required_reviewers:
+        - howie_wang

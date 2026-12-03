@@ -200,3 +200,13 @@ New code:
 .. code-block:: c
 
    gui_img_set_src(img_strawberry, (const uint8_t *)FRUIT_NINJA_STRAWBERRY_BIN, IMG_SRC_MEMADDR);
+
+Other Deprecated APIs
+---------------------
+
+The following APIs are deprecated since v2.2.0.0 and are planned for removal
+in v3.0.0.0:
+
+- ``gui_obj_show(obj, enable)`` - Use ``gui_obj_hidden(obj, !enable)`` instead.
+- ``gui_msg_subscribe()``, ``gui_msg_unsubscribe()`` and ``gui_msg_publish()``
+  from the legacy listener API - No replacement is available.

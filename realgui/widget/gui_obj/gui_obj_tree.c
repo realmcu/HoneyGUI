@@ -76,7 +76,9 @@ static void gui_obj_destroy_cb(gui_obj_t *obj)
 
     if (obj->has_subscribe)
     {
+        GUI_DEPRECATED_WARN_BEGIN
         gui_msg_unsubscribe(obj, NULL);
+        GUI_DEPRECATED_WARN_END
     }
 
     if (gui_obj_focus_is_focused(obj))

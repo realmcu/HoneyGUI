@@ -71,19 +71,19 @@ struct l3_model_base
 
 struct l3_model_ops
 {
-    void (*push)(l3_model_base_t *this, l3_3x3_matrix_t *parent_matrix);
-    void (*draw)(l3_model_base_t *this);
-    void (*model_free)(l3_model_base_t *this);
+    void (*push)(l3_model_base_t *_this, l3_3x3_matrix_t *parent_matrix);
+    void (*draw)(l3_model_base_t *_this);
+    void (*model_free)(l3_model_base_t *_this);
 
-    void (*set_global_transform)(l3_model_base_t *this, l3_global_transform_cb cb);
-    void (*set_face_transform)(l3_model_base_t *this, l3_face_transform_cb cb);
-    void (*set_target_canvas)(l3_model_base_t *this, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
+    void (*set_global_transform)(l3_model_base_t *_this, l3_global_transform_cb cb);
+    void (*set_face_transform)(l3_model_base_t *_this, l3_face_transform_cb cb);
+    void (*set_target_canvas)(l3_model_base_t *_this, uint16_t x, uint16_t y, uint16_t w, uint16_t h,
                               uint16_t bit_depth, uint8_t *canvas);
-    void (*set_face_image)(l3_model_base_t *this, uint8_t face_index, void *image_addr);
-    void (*set_material_texture)(l3_model_base_t *this, uint32_t material_index,
+    void (*set_face_image)(l3_model_base_t *_this, uint8_t face_index, void *image_addr);
+    void (*set_material_texture)(l3_model_base_t *_this, uint32_t material_index,
                                  void *texture_data);
-    bool (*on_click)(l3_model_base_t *this, int16_t x, int16_t y);
-    void (*trigger_deformation)(l3_model_base_t *this, int16_t screen_x, int16_t screen_y,
+    bool (*on_click)(l3_model_base_t *_this, int16_t x, int16_t y);
+    void (*trigger_deformation)(l3_model_base_t *_this, int16_t screen_x, int16_t screen_y,
                                 float radius, float depth, float duration);
 
 };

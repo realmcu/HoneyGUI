@@ -182,36 +182,36 @@ void gui_soccer_set_decode_cache(gui_soccer_t *soccer, bool enable);
 /**
  * @brief Set center.
  *
- * @param this Widget pointer.
+ * @param _this Widget pointer.
  * @param c_x Center x.
  * @param c_y Center y.
  */
-void gui_soccer_set_center(gui_soccer_t *this, float c_x, float c_y);
+void gui_soccer_set_center(gui_soccer_t *_this, float c_x, float c_y);
 
 /**
  * @brief Set size.
  *
- * @param this Widget pointer.
+ * @param _this Widget pointer.
  * @param size Scale size.
  */
-void gui_soccer_set_size(gui_soccer_t *this, float size);
+void gui_soccer_set_size(gui_soccer_t *_this, float size);
 
 /**
  * @brief Set slide range.
  *
- * @param this Widget pointer.
+ * @param _this Widget pointer.
  * @param range Slide range.
  */
-void gui_soccer_set_slide_range(gui_soccer_t *this, float range);
+void gui_soccer_set_slide_range(gui_soccer_t *_this, float range);
 
 /**
  * @brief Set on_click event.
  *
- * @param this Widget pointer.
+ * @param _this Widget pointer.
  * @param callback Callback function.
  * @param parameter Callback function parameter.
  */
-void gui_soccer_on_click(gui_soccer_t *this, void *callback, void *parameter);
+void gui_soccer_on_click(gui_soccer_t *_this, void *callback, void *parameter);
 /**
  * @brief Creates and initializes a new GUI soccer instance (ftl address mode).
  *

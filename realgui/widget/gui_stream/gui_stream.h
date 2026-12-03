@@ -143,23 +143,23 @@ gui_stream_t *gui_stream_create(void *parent, const char *name,
  * @brief Set the frame-pull interval in milliseconds (default 40 ms / 25 fps).
  *        Re-arms the internal timer immediately.
  */
-void gui_stream_set_update_interval(gui_stream_t *this, uint32_t interval_ms);
+void gui_stream_set_update_interval(gui_stream_t *_this, uint32_t interval_ms);
 
 /**
  * @brief Select the consumer-side drop policy (default ::GUI_STREAM_DROP_NONE).
  */
-void gui_stream_set_drop_mode(gui_stream_t *this, gui_stream_drop_mode_t mode);
+void gui_stream_set_drop_mode(gui_stream_t *_this, gui_stream_drop_mode_t mode);
 
 /**
  * @brief Set playback state.  Only ::GUI_VIDEO_STATE_PLAYING pulls frames;
  *        ::GUI_VIDEO_STATE_PAUSE freezes on the last decoded frame.
  */
-void gui_stream_set_state(gui_stream_t *this, GUI_VIDEO_STATE state);
+void gui_stream_set_state(gui_stream_t *_this, GUI_VIDEO_STATE state);
 
 /**
  * @brief Get the current playback state.
  */
-GUI_VIDEO_STATE gui_stream_get_state(gui_stream_t *this);
+GUI_VIDEO_STATE gui_stream_get_state(gui_stream_t *_this);
 
 /**
  * @brief Set the pixel format of RAW frames (default ::RGB565).
@@ -168,7 +168,7 @@ GUI_VIDEO_STATE gui_stream_get_state(gui_stream_t *this);
  * the render buffer when the bytes-per-pixel changes.  Call right after create,
  * before frames start flowing.
  */
-void gui_stream_set_raw_format(gui_stream_t *this, GUI_FormatType format);
+void gui_stream_set_raw_format(gui_stream_t *_this, GUI_FormatType format);
 
 #ifdef __cplusplus
 }

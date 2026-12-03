@@ -200,3 +200,12 @@ API 迁移指南
 .. code-block:: c
 
    gui_img_set_src(img_strawberry, (const uint8_t *)FRUIT_NINJA_STRAWBERRY_BIN, IMG_SRC_MEMADDR);
+
+其他已弃用 API
+-----------------
+
+以下 API 自 v2.2.0.0 起弃用，计划在 v3.0.0.0 移除：
+
+- ``gui_obj_show(obj, enable)`` - 请改用 ``gui_obj_hidden(obj, !enable)``。
+- 旧 listener API 中的 ``gui_msg_subscribe()``、``gui_msg_unsubscribe()`` 和
+  ``gui_msg_publish()`` - 暂无替代接口。

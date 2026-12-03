@@ -159,12 +159,12 @@ gui_lite_video_t *gui_lite_video_create_from_ftl(void *parent, const char *name,
 /**
  * @brief Set playback state.  STOP -> PLAYING resets to the first frame.
  */
-void gui_lite_video_set_state(gui_lite_video_t *this, GUI_VIDEO_STATE state);
+void gui_lite_video_set_state(gui_lite_video_t *_this, GUI_VIDEO_STATE state);
 
 /**
  * @brief Get current playback state.
  */
-GUI_VIDEO_STATE gui_lite_video_get_state(gui_lite_video_t *this);
+GUI_VIDEO_STATE gui_lite_video_get_state(gui_lite_video_t *_this);
 
 /**
  * @brief Set the loop / repeat count.
@@ -172,26 +172,26 @@ GUI_VIDEO_STATE gui_lite_video_get_state(gui_lite_video_t *this);
  * @param cnt  0 = play once; >0 = play cnt additional times;
  *             GUI_VIDEO_REPEAT_INFINITE (-1) = loop forever.
  */
-void gui_lite_video_set_repeat_count(gui_lite_video_t *this, int32_t cnt);
+void gui_lite_video_set_repeat_count(gui_lite_video_t *_this, int32_t cnt);
 
 /**
  * @brief Override playback frame rate.
  *
  * @param fps  Frames per second (must be > 0).
  */
-void gui_lite_video_set_frame_rate(gui_lite_video_t *this, float fps);
+void gui_lite_video_set_frame_rate(gui_lite_video_t *_this, float fps);
 
 /**
  * @brief Set the frame advance step (default 1).
  *
  * @param step  Number of frames to advance per timer tick.
  */
-void gui_lite_video_set_frame_step(gui_lite_video_t *this, uint32_t step);
+void gui_lite_video_set_frame_step(gui_lite_video_t *_this, uint32_t step);
 
 /**
  * @brief Apply a uniform scale to the rendered image.
  */
-void gui_lite_video_set_scale(gui_lite_video_t *this, float scale_x, float scale_y);
+void gui_lite_video_set_scale(gui_lite_video_t *_this, float scale_x, float scale_y);
 
 /**
  * @brief Switch the video source at runtime.
@@ -205,12 +205,12 @@ void gui_lite_video_set_scale(gui_lite_video_t *this, float scale_x, float scale
  *
  * On any failure the widget's current source and state are unchanged.
  *
- * @param this         Widget pointer (must not be NULL).
+ * @param _this        Widget pointer (must not be NULL).
  * @param src          New source: RAM/Flash pointer, FTL base address, or
  *                     NUL-terminated VFS path string.
  * @param storage_type IMG_SRC_MEMADDR, IMG_SRC_FTL, or IMG_SRC_FILESYS.
  */
-void gui_lite_video_set_src(gui_lite_video_t *this, void *src, uint8_t storage_type);
+void gui_lite_video_set_src(gui_lite_video_t *_this, void *src, uint8_t storage_type);
 
 #ifdef __cplusplus
 }

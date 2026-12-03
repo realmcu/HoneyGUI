@@ -256,43 +256,43 @@ typedef struct
  */
 int gui_video_get_filesize_from_addr(void *addr, uint8_t storage_type);
 
-void gui_video_set_frame_rate(gui_video_t *this, float fps);
+void gui_video_set_frame_rate(gui_video_t *_this, float fps);
 
-uint32_t gui_video_get_frame_time(gui_video_t *this);
+uint32_t gui_video_get_frame_time(gui_video_t *_this);
 
-void gui_video_set_scale(gui_video_t *this, float scale_x, float scale_y);
+void gui_video_set_scale(gui_video_t *_this, float scale_x, float scale_y);
 
 /**
  * @brief Set the playback state of a video widget.
  *
- * @param this Pointer to the video widget (must be valid).
+ * @param _this Pointer to the video widget (must be valid).
  * @param state Target state, as defined by GUI_VIDEO_STATE (e.g., Play, Pause, Stop).
  *
  * @note When set state Play at state Stop, widget will play from the beginning.
  */
-void gui_video_set_state(gui_video_t *this, GUI_VIDEO_STATE state);
+void gui_video_set_state(gui_video_t *_this, GUI_VIDEO_STATE state);
 
 
 /**
  * @brief Set the repeat (loop) count for video playback.
  *
- * @param this Pointer to the video widget (must be valid).
+ * @param _this Pointer to the video widget (must be valid).
  * @param cnt Number of times to repeat playback after the first run:
  *          - cnt > 0: Play the video cnt additional times (total plays = 1 + cnt).
  *          - cnt = 0: Do not repeat (play once).
  *          - GUI_VIDEO_REPEAT_INFINITE: Repeat indefinitely (infinite loop).
  */
-void gui_video_set_repeat_count(gui_video_t *this, int32_t cnt);
+void gui_video_set_repeat_count(gui_video_t *_this, int32_t cnt);
 
-GUI_VIDEO_STATE gui_video_get_state(gui_video_t *this);
+GUI_VIDEO_STATE gui_video_get_state(gui_video_t *_this);
 
-void gui_video_set_frame_step(gui_video_t *this, uint32_t step);
+void gui_video_set_frame_step(gui_video_t *_this, uint32_t step);
 
-uint32_t gui_video_get_frame_step(gui_video_t *this);
+uint32_t gui_video_get_frame_step(gui_video_t *_this);
 
-void gui_video_refresh_size(gui_video_t *this);
+void gui_video_refresh_size(gui_video_t *_this);
 
-void gui_video_refresh_type(gui_video_t *this);
+void gui_video_refresh_type(gui_video_t *_this);
 
 /**
  * @brief Switch the video source at runtime.
@@ -308,7 +308,7 @@ void gui_video_refresh_type(gui_video_t *this);
  *
  * On any failure the widget keeps playing its current source unchanged.
  *
- * @param this         Widget pointer (must not be NULL).
+ * @param _this        Widget pointer (must not be NULL).
  * @param src          New source: pointer to the data in RAM/Flash for
  *                     IMG_SRC_MEMADDR, base address for IMG_SRC_FTL, or a
  *                     NUL-terminated VFS path for IMG_SRC_FILESYS.
@@ -322,7 +322,7 @@ void gui_video_refresh_type(gui_video_t *this);
  * @note Playback state is forced to GUI_VIDEO_STATE_PLAYING; the repeat count
  *       set through gui_video_set_repeat_count() is kept.
  */
-void gui_video_set_src(gui_video_t *this, void *src, uint8_t storage_type);
+void gui_video_set_src(gui_video_t *_this, void *src, uint8_t storage_type);
 
 
 

@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+/* Lifecycle metadata: @deprecated since v2.2.0.0, planned removal v3.0.0.0.
+ * Use gui_obj_hidden(obj, !enable) instead. */
 /*============================================================================*
  *               Define to prevent recursive inclusion
  *============================================================================*/
@@ -122,11 +124,16 @@ gui_obj_t *gui_obj_create(void       *parent,
 
 /**
  * @brief Set object show or not.
- * @deprecated Use gui_obj_hidden() instead.
+ * @deprecated Deprecated since v2.2.0.0 and planned for removal in v3.0.0.0.
+ * Use gui_obj_hidden(obj, !enable) instead.
  * @param obj Root of the widget tree.
  * @param enable True for show, false for hide.
  */
-void gui_obj_show(void *obj, bool enable);
+void gui_obj_show(void *obj, bool enable)
+#ifndef DOXYGEN
+GUI_DEPRECATED("Use gui_obj_hidden(obj, !enable) instead")
+#endif
+;
 
 /**
  * @brief Judge the obj if out of screen.

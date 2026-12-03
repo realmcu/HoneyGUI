@@ -93,8 +93,8 @@ typedef struct l3_obj_model
     } face;
     l3_draw_rect_img_t *img;
 
-    void (*global_transform_cb)(struct l3_obj_model *this);
-    l3_4x4_matrix_t(*face_transform_cb)(struct l3_obj_model *this, size_t face_index);
+    void (*global_transform_cb)(struct l3_obj_model *_this);
+    l3_4x4_matrix_t(*face_transform_cb)(struct l3_obj_model *_this, size_t face_index);
 
 } l3_obj_model_t;
 

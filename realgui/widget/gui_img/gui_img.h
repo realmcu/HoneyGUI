@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+/* Lifecycle metadata: @deprecated since v2.2.0.0, planned removal v3.0.0.0.
+ * Use gui_img_set_src() and gui_img_set_pos() instead. */
 /*============================================================================*
  *               Define to prevent recursive inclusion
  *============================================================================*/
@@ -120,14 +122,18 @@ void gui_img_set_mode(gui_img_t *_this, BLEND_MODE_TYPE mode);
 
 /**
  * @brief Deprecated!
- * Use 'void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t storage_type)' instead.
- * Use 'void gui_img_set_pos(gui_img_t  *_this, int16_t x, int16_t y)' instead.
+ * @deprecated Deprecated since v2.2.0.0 and planned for removal in v3.0.0.0.
+ * Use gui_img_set_src() and gui_img_set_pos() instead.
  */
 void gui_img_set_attribute(gui_img_t  *_this,
                            const char *name,
                            void       *addr,
                            int16_t     x,
-                           int16_t     y);
+                           int16_t     y)
+#ifndef DOXYGEN
+GUI_DEPRECATED("Use gui_img_set_src() and gui_img_set_pos() instead")
+#endif
+;
 
 /**
  * @brief Set image position.
@@ -336,9 +342,14 @@ float gui_img_get_t_y(gui_img_t *_this);
 
 /**
  * @brief Deprecated!
- * Use 'void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t storage_type)' instead.
+ * @deprecated Deprecated since v2.2.0.0 and planned for removal in v3.0.0.0.
+ * Use gui_img_set_src() instead.
  */
-void gui_img_set_image_data(gui_img_t *_this, const uint8_t *image_data_pointer);
+void gui_img_set_image_data(gui_img_t *_this, const uint8_t *image_data_pointer)
+#ifndef DOXYGEN
+GUI_DEPRECATED("Use gui_img_set_src() instead")
+#endif
+;
 
 /**
  * @brief Sets the image source for a specified image widget.

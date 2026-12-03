@@ -9,6 +9,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 #define GUI_GEOMETRY_HASH_INIT 2166136261u
 

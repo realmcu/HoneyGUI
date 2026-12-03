@@ -32,6 +32,20 @@ extern "C" {
 #error not supported tool chain
 #endif
 
+#if defined(__GNUC__) || defined(__clang__)
+#define GUI_DEPRECATED(msg)          __attribute__((deprecated(msg)))
+#define GUI_DEPRECATED_WARN_BEGIN    _Pragma("GCC diagnostic push") _Pragma("GCC diagnostic ignored \"-Wdeprecated-declarations\"")
+#define GUI_DEPRECATED_WARN_END      _Pragma("GCC diagnostic pop")
+#elif defined(_MSC_VER)
+#define GUI_DEPRECATED(msg)          __declspec(deprecated(msg))
+#define GUI_DEPRECATED_WARN_BEGIN    __pragma(warning(push)) __pragma(warning(disable : 4996))
+#define GUI_DEPRECATED_WARN_END      __pragma(warning(pop))
+#else
+#define GUI_DEPRECATED(msg)
+#define GUI_DEPRECATED_WARN_BEGIN
+#define GUI_DEPRECATED_WARN_END
+#endif
+
 
 #ifdef __cplusplus
 }

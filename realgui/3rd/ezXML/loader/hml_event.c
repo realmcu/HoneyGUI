@@ -222,7 +222,9 @@ static void hml_run_actions(ezxml_t event, hml_event_ctx_t *ctx)
         else if (!strcmp(type, "sendMessage"))
         {
             const char *msg = ezxml_attr(action, "message");
+            GUI_DEPRECATED_WARN_BEGIN
             if (msg) { gui_msg_publish(msg, ctx->topic ? ctx->data : NULL, ctx->topic ? ctx->len : 0); }
+            GUI_DEPRECATED_WARN_END
         }
         else if (!strcmp(type, "controlTimer"))
         {
@@ -326,7 +328,9 @@ void hml_runtime_bind_events(gui_obj_t *obj, ezxml_t node, bool is_view)
         if (!strcmp(type, "onMessage"))
         {
             const char *msg = ezxml_attr(ev, "message");
+            GUI_DEPRECATED_WARN_BEGIN
             if (msg) { gui_msg_subscribe(obj, msg, hml_message_cb); }
+            GUI_DEPRECATED_WARN_END
             continue;
         }
 

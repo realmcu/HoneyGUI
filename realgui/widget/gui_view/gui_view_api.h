@@ -20,6 +20,7 @@ extern "C" {
 #include "gui_fb.h"
 #include "gui_obj.h"
 #include "gui_matrix.h"
+#include "gui_view.h"
 
 extern bool g_SnapShotCacheNeedUpdate;
 extern bool g_SnapShotPreCache; // whether cache all layout views or not
