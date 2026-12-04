@@ -51,6 +51,17 @@
  *                preparation is conducted. This object must be properly
  *                initialized before passing to this function.
  */
+static void gui_img_release_decoded_cache(gui_img_t *img)
+{
+    if (img->decoded_cache != NULL)
+    {
+        draw_img_release_data(img->decoded_cache);
+        img->decoded_cache = NULL;
+        img->decoded_cache_w = 0;
+        img->decoded_cache_h = 0;
+    }
+}
+
 static void gui_img_prepare(gui_obj_t *obj)
 {
     uint8_t last;
@@ -77,7 +88,8 @@ static void gui_img_prepare(gui_obj_t *obj)
     GUI_ASSERT(_this->draw_img != NULL);
     memset(_this->draw_img, 0x00, sizeof(draw_img_t));
 
-    _this->draw_img->data = _this->src_data;
+    _this->draw_img->data = (_this->decoded_cache != NULL) ?
+                            _this->decoded_cache : _this->src_data;
     _this->draw_img->blend_mode = _this->blend_mode;
     _this->draw_img->high_quality = _this->high_quality;
     _this->draw_img->opacity_value = obj->parent->opacity_value * _this->opacity_value / UINT8_MAX;
@@ -100,6 +112,14 @@ static void gui_img_prepare(gui_obj_t *obj)
     matrix_inverse(&_this->draw_img->inverse);
     draw_img_load_scale(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type);
 
+    if (_this->decoded_cache != NULL)
+    {
+        /* The decoded buffer header is not guaranteed to carry the decoded
+         * dimensions (JPEG/PNG loaders return them separately), so restore the
+         * width/height saved together with the cache. */
+        _this->draw_img->img_w = _this->decoded_cache_w;
+        _this->draw_img->img_h = _this->decoded_cache_h;
+    }
 
     draw_img_new_area(_this->draw_img, NULL);
 
@@ -137,9 +157,56 @@ static void gui_img_draw_cb(gui_obj_t *obj)
         return;
     }
 
-    // cache img to buffer
+    /* Decode once and keep the result across frames (MEMADDR, uncompressed).
+     * Images that are not cacheable keep the legacy decode/free-per-frame path. */
+    bool transient_decode = false;
+    if (_this->decoded_cache != NULL &&
+        _this->draw_img->data != _this->decoded_cache)
+    {
+        /* The caller changed draw_img->data after prepare (for example
+         * gui_img_refresh_draw_data()); the cached copy no longer matches the
+         * source, so drop it and decode the new source below. */
+        gui_img_release_decoded_cache(_this);
+    }
+    if (_this->decoded_cache == NULL)
+    {
+        draw_img_cache(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type,
+                       _this->src_data);
+        if (_this->draw_img->data == NULL)
+        {
+            /* Decoder failed (gui_acc_jpeg_load/gui_acc_png_load returned
+             * NULL). Skip this frame instead of dereferencing NULL in the
+             * cacheable test below. */
+            return;
+        }
+        if (_this->draw_img->data != _this->src_data)
+        {
+#if defined(CONFIG_GUI_IMG_DECODE_CACHE)
+            /* JPEG/PNG loaders return the decoded width/height through out
+             * parameters and their buffers do not carry a reliable header, so
+             * only cache the raw/IDU-decoded output. */
+            gui_rgb_data_head_t *src_head = (gui_rgb_data_head_t *)_this->src_data;
+            gui_rgb_data_head_t *decoded_head = (gui_rgb_data_head_t *)_this->draw_img->data;
+            bool cacheable = (_this->storage_type == IMG_SRC_MEMADDR) &&
+                             (src_head != NULL) &&
+                             (src_head->jpeg == 0) && (src_head->png == 0) &&
+                             (decoded_head->compress == 0);
 
-    draw_img_cache(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type, _this->src_data);
+            if (cacheable)
+            {
+                _this->decoded_cache = _this->draw_img->data;
+                _this->decoded_cache_w = _this->draw_img->img_w;
+                _this->decoded_cache_h = _this->draw_img->img_h;
+            }
+            else
+            {
+                transient_decode = true;
+            }
+#else
+            transient_decode = true;
+#endif
+        }
+    }
 
     GUI_ASSERT(_this->draw_img->data != NULL);
     if (_this->need_clip)
@@ -156,9 +223,12 @@ static void gui_img_draw_cb(gui_obj_t *obj)
         gui_acc_blit_to_dc(_this->draw_img, dc, NULL);
     }
 
-
-    // release img if cached
-    draw_img_free(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type, _this->src_data);
+    /* Only the non-cacheable / cache-disabled path still owns a per-frame decode. */
+    if (transient_decode)
+    {
+        draw_img_free(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type,
+                      _this->src_data);
+    }
 
 }
 /**
@@ -208,6 +278,8 @@ static void gui_img_destroy(gui_obj_t *obj)
 {
     gui_img_t *_this = (gui_img_t *)obj;
     GUI_UNUSED(_this);
+
+    gui_img_release_decoded_cache(_this);
 
     if (_this->free_on_destroy && _this->src_data != NULL)
     {
@@ -571,6 +643,9 @@ void gui_img_refresh_draw_data(gui_img_t  *this)
 {
     GUI_ASSERT(GUI_BASE(this)->type == IMAGE_FROM_MEM);
     GUI_ASSERT(this->src_data != NULL);
+
+    gui_img_release_decoded_cache(this);
+
     this->draw_img->data = this->src_data;
 }
 
@@ -627,17 +702,17 @@ void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t st
     GUI_ASSERT(file_pointer != NULL);
     GUI_ASSERT(storage_type <= IMG_SRC_FTL);
 
-    /* Free old src_data if we own it */
-    if (_this->free_on_destroy && _this->src_data != NULL)
-    {
-        gui_free(_this->src_data);
-        _this->src_data = NULL;
-    }
+    /* Resolve the new source before touching the current one: the FILESYS
+     * fallback can fail (size <= 0) and must leave the widget, including its
+     * decoded cache and draw_img->data, unchanged. */
+    const void *new_data = NULL;
+    bool new_free = false;
+    uint32_t new_storage = storage_type;
 
     if (storage_type == IMG_SRC_FILESYS)
     {
-        const void *data = gui_vfs_get_file_address((const char *)file_pointer);
-        if (!data)
+        new_data = gui_vfs_get_file_address((const char *)file_pointer);
+        if (new_data == NULL)
         {
             /* Fallback: read file into memory */
             gui_vfs_file_t *f = gui_vfs_open((const char *)file_pointer, GUI_VFS_READ);
@@ -651,29 +726,31 @@ void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t st
                 return;
             }
             gui_vfs_seek(f, 0, GUI_VFS_SEEK_SET);
-            data = gui_malloc(size);
-            GUI_ASSERT(data != NULL);
-            gui_vfs_read(f, (void *)data, size);
+            new_data = gui_malloc(size);
+            GUI_ASSERT(new_data != NULL);
+            gui_vfs_read(f, (void *)new_data, size);
             gui_vfs_close(f);
-
-            _this->free_on_destroy = true;  /* Allocated memory, must free */
-        }
-        else
-        {
-            _this->free_on_destroy = false;  /* XIP memory, don't free */
+            new_free = true;  /* Allocated memory, must free */
         }
 
-        _this->storage_type = IMG_SRC_MEMADDR;  /* XIP is also direct memory access */
-
-
-        _this->src_data = (void *)data;
+        new_storage = IMG_SRC_MEMADDR;  /* XIP is also direct memory access */
     }
     else
     {
-        _this->src_data = (void *)file_pointer;
-        _this->free_on_destroy = false;  /* External pointer */
-        _this->storage_type = storage_type;
+        new_data = file_pointer;
     }
+
+    /* The new source is valid. Drop the old cache and owned source. */
+    gui_img_release_decoded_cache(_this);
+    if (_this->free_on_destroy && _this->src_data != NULL)
+    {
+        gui_free(_this->src_data);
+        _this->src_data = NULL;
+    }
+
+    _this->src_data = (void *)new_data;
+    _this->free_on_destroy = new_free;
+    _this->storage_type = new_storage;
 
     /* prepare() runs before the caller's timer, so draw_img still carries the
      * old source and the target rect derived from it. Rebuild both here. */

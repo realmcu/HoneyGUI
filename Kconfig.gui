@@ -15,6 +15,17 @@ menuconfig REALTEK_HONEYGUI
 
 if REALTEK_HONEYGUI
 
+config GUI_IMG_DECODE_CACHE
+    bool "Cache decoded MEMADDR images across frames"
+    default n
+    help
+      Keep the decoded result of IMG_SRC_MEMADDR, uncompressed images in
+      the gui_img widget instead of decoding and freeing it every frame.
+      There is no size budget: the decoded buffer already exists during the
+      frame, so caching it does not raise the per-frame peak. Disabled by
+      default so other applications keep the legacy decode/free-per-frame
+      behaviour; enable it per board or application in prj.conf.
+
 # The demo choice lives with the demos, in the example submodule, so adding a
 # demo there is all it takes to make it selectable. When the submodule is not
 # initialized the file is absent and no demo appears in menuconfig.

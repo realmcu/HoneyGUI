@@ -325,6 +325,32 @@ void draw_img_cache(draw_img_t *image, IMG_SOURCE_MODE_TYPE src_mode, const char
 
 }
 
+void draw_img_release_data(void *data)
+{
+    if (data == NULL)
+    {
+        return;
+    }
+
+    gui_rgb_data_head_t *head = (gui_rgb_data_head_t *)data;
+    if (head->png)
+    {
+        gui_acc_png_free(data);
+    }
+    else if (head->jpeg)
+    {
+        gui_acc_jpeg_release(data);
+    }
+    else if (head->idu)
+    {
+        struct acc_engine *acc = gui_get_acc();
+        if (acc != NULL && acc->idu != NULL && acc->idu->release != NULL)
+        {
+            acc->idu->release(data);
+        }
+    }
+}
+
 void draw_img_free(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path)
 {
     gui_dispdev_t *dc = gui_get_dc();

@@ -48,6 +48,9 @@ typedef struct gui_img
     float t_y;                         /* Translation in Y direction. */
 
     void *src_data;                    /* Image source pointer (type determined by storage_type). */
+    void *decoded_cache;               /* Full decoded image kept across frames (NULL if not cached). */
+    int16_t decoded_cache_w;           /* Decoded width stored with the cache. */
+    int16_t decoded_cache_h;           /* Decoded height stored with the cache. */
 
 
     uint32_t fg_color_set;  /* A8 image set color */
