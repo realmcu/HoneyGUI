@@ -115,3 +115,18 @@ if __name__ == '__main__':
         log_file = sorted(glob.glob(os.path.join(os.path.join(os.getcwd(), "error_record_{}".format(chip_type)), '*.txt')), reverse=True)[0]
         send_mail("simulator/keil/ac6: keil build fail", log_file)
         sys.exit("build {} fail".format(chip_type))
+    #reset
+    repo.git.checkout('--', '.')
+    repo.git.clean('-dfx')
+    #all_build
+    os.chdir('./example/ci_build_scripts')
+    try:
+        result_lines = subprocess.check_output([sys.executable, r'all_build.py'], universal_newlines=True, stderr=subprocess.STDOUT)
+        print('all_build.py\r\n{}'.format(result_lines))
+        if 'FINAL RESULT: [FAIL] SOME TESTS FAILED' in result_lines or 'FINAL RESULT: [OK] ALL TESTS PASSED' not in result_lines:
+            send_mail("all_build.py fail", None)
+            sys.exit("all_build.py fail")
+    except Exception as e:
+        send_mail("all_build.py fail", None)
+        sys.exit("all_build.py fail: {}".format(e.output))
+    os.chdir('./../..')
