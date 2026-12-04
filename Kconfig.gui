@@ -195,4 +195,17 @@ config REALTEK_GUI_WIDGET_PARTICLE
 
 endmenu
 
+menu "HoneyGUI Kit Configuration"
+
+config REALTEK_GUI_KIT_SCRIBBLE
+    bool "gui_scribble - dot-matrix handwriting pad"
+    select REALTEK_GUI_WIDGET_GEOMETRY
+    help
+      Apple Watch style handwriting input: a grid of dim dots that light up
+      under the finger, a point log handed to a commit callback, and a fade
+      out. Off by default: it only fits handwriting input, and it needs a
+      lower heap (PSRAM) for its A8 layers.
+
+endmenu
+
 endif # CONFIG_REALTEK_HONEYGUI

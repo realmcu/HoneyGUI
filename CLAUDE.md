@@ -81,6 +81,7 @@ This generates a `.config` file that both build systems read. Available applicat
   - `dc/` - Display controller layer
   - `input/` - Input device handling
   - `widget/` - Widget library (see Widgets section)
+  - `kit/` - Opt-in functional kits: a widget plus one scenario (off by default)
   - `server/` - GUI server components
   - `3rd/` - Third-party libraries (Lite3D, nanosvg, box2d, particle systems, etc.)
   - `misc/` - Utilities (VFS, TLSF memory allocator)
