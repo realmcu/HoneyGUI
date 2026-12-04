@@ -424,8 +424,8 @@ void *gui_acc_jpeg_compress(void *input, int w, int h, int bpp,
 
     if (input == NULL || w <= 0 || h <= 0 || channel == 0 || out_len == NULL)
     {
-        gui_log("gui_acc_jpeg_write: bad arguments (color depth=%d w=%d h=%d out_len=%d)\n",
-                (int)bpp, w, h, out_len);
+        gui_log("gui_acc_jpeg_write: bad arguments (color depth=%d w=%d h=%d out_len=%s)\n",
+                (int)bpp, w, h, (out_len != NULL) ? "set" : "NULL");
         return NULL;
     }
 
@@ -442,7 +442,10 @@ void *gui_acc_jpeg_compress(void *input, int w, int h, int bpp,
     }
 
     quality = (quality < 1) ? 1 : ((quality > 100) ? 100 : quality);
-    *out_len = 0;
+    if (out_len != NULL)
+    {
+        *out_len = 0;
+    }
     limit = (size_t)buf_len;
 
     cap = (size_t)w * (size_t)h * (size_t)channel + 4096u;

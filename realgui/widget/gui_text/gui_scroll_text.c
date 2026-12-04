@@ -280,6 +280,7 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
 
     int32_t offset;
     uint32_t index;
+    uint32_t interval_ms = text->interval_time_ms ? text->interval_time_ms : 1u;
     gui_text_rect_t *dr = &text->draw_rect;
     bool is_scroll_x = (_this->mode == SCROLL_X || _this->mode == SCROLL_X_MID ||
                         _this->mode == SCROLL_X_REVERSE || _this->mode == SCROLL_X_MID_REVERSE);
@@ -312,13 +313,13 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
                    : (elapsed_total - text->start_delay_ms);
     if (text->scroll_pause_ms > 0)
     {
-        uint32_t cycle = text->interval_time_ms + text->scroll_pause_ms;
+        uint32_t cycle = interval_ms + text->scroll_pause_ms;
         uint32_t elapsed = eff % cycle;
-        index = (elapsed < text->interval_time_ms) ? elapsed : 0;
+        index = (elapsed < interval_ms) ? elapsed : 0;
     }
     else
     {
-        index = eff % text->interval_time_ms;
+        index = eff % interval_ms;
     }
 
     /* Font load: expand bounds so layout includes all characters for scrolling */
@@ -350,7 +351,7 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
             if (text->loop)
             {
                 uint32_t total_scroll = offset + text->loop_gap;
-                text->cnt_value = total_scroll * index / text->interval_time_ms;
+                text->cnt_value = total_scroll * index / interval_ms;
                 if (is_reverse_x)
                 {
                     new_x1 = _this->offset_x + text->cnt_value - offset + obj->w;
@@ -365,7 +366,7 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
             else
             {
                 text->cnt_value = (text->end_value + text->start_value + offset - obj->w) * index /
-                                  text->interval_time_ms;
+                                  interval_ms;
                 if (is_reverse_x)
                 {
                     new_x1 = _this->offset_x + text->cnt_value - text->start_value - offset + obj->w;
@@ -410,14 +411,14 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
             if (text->loop)
             {
                 uint32_t total_scroll = offset + text->loop_gap;
-                text->cnt_value = total_scroll * index / text->interval_time_ms;
+                text->cnt_value = total_scroll * index / interval_ms;
                 new_y1 = _this->offset_y - text->cnt_value;
                 text->loop_shift_y = (int16_t)total_scroll;
             }
             else
             {
                 text->cnt_value = (text->end_value + text->start_value + offset) * index
-                                  / text->interval_time_ms;
+                                  / interval_ms;
                 new_y1 = _this->offset_y - text->cnt_value + text->start_value;
             }
             int16_t delta_y = new_y1 - dr->y1;
@@ -438,14 +439,14 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
             if (text->loop)
             {
                 uint32_t total_scroll = offset + text->loop_gap;
-                text->cnt_value = total_scroll * index / text->interval_time_ms;
+                text->cnt_value = total_scroll * index / interval_ms;
                 new_y2 = _this->offset_y + obj->h + text->cnt_value;
                 text->loop_shift_y = -(int16_t)total_scroll;
             }
             else
             {
                 text->cnt_value = (text->end_value + text->start_value + offset) * index
-                                  / text->interval_time_ms;
+                                  / interval_ms;
                 new_y2 = _this->offset_y + obj->h + text->cnt_value;
             }
             /* Layout anchors from dr->y2, so compute delta from y2 */

@@ -153,7 +153,9 @@ static inline uint32_t stream_read_be32(stream_t *s)
 
 static inline uint8_t clip_u8(int32_t x)
 {
-    return (unsigned)x <= 255u ? (uint8_t)x : (x < 0 ? 0u : 255u);
+    if (x < 0)   { return 0u; }
+    if (x > 255) { return 255u; }
+    return (uint8_t)x;
 }
 
 static inline uint16_t yuv_to_rgb565(uint8_t y, int8_t u, int8_t v)

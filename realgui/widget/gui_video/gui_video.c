@@ -2085,11 +2085,11 @@ static int gui_video_src_init(gui_video_t  *this)
     memset(header, 0, sizeof(header));
     if (this->storage_type == IMG_SRC_FILESYS)
     {
-        char *file = this->data;
-        const void *data = gui_vfs_get_file_address(file);
-        if (data)
+        const void *addr = gui_vfs_get_file_address((const char *)this->data);
+        if (addr != NULL)
         {
-            this->storage_type == IMG_SRC_MEMADDR;
+            this->data         = (void *)addr;
+            this->storage_type = IMG_SRC_MEMADDR;
         }
     }
 

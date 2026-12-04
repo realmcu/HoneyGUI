@@ -693,7 +693,8 @@ static bool raster_sweep(const gui_geometry_path_t *path,
                          uint32_t *out_runs)
 {
     raster_bands_t bands[GUI_GEOMETRY_RASTER_SAMPLES];
-    gui_geometry_span_run_t *runs = NULL;
+    gui_geometry_span_run_t scratch_run;
+    gui_geometry_span_run_t *runs = &scratch_run;
     gui_geometry_span_row_t *rows = NULL;
     uint32_t capacity = 0u;
     uint32_t total = 0u;

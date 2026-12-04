@@ -740,10 +740,9 @@ static int ltv_decode_frame(gui_lite_video_t *this)
             const uint8_t *src = (const uint8_t *)this->data + chunks[i].offset;
             if (this->codec == (uint8_t)LITE_VIDEO_CODEC_MSV1)
             {
-                uint16_t *pal = (this->u.msv1.bpp == 8) ? this->u.msv1.palette565 : NULL;
                 return msv1_decode_frame_rgb565(this->u.msv1.dec,
                                                 src, chunks[i].len,
-                                                dst_rgb, pal);
+                                                dst_rgb, this->u.msv1.palette565);
             }
             else /* CINEPAK */
             {
@@ -780,10 +779,9 @@ static int ltv_decode_frame(gui_lite_video_t *this)
             int ret;
             if (this->codec == (uint8_t)LITE_VIDEO_CODEC_MSV1)
             {
-                uint16_t *pal = (this->u.msv1.bpp == 8) ? this->u.msv1.palette565 : NULL;
                 ret = msv1_decode_frame_rgb565(this->u.msv1.dec,
                                                buf, chunks[i].len,
-                                               dst_rgb, pal);
+                                               dst_rgb, this->u.msv1.palette565);
             }
             else /* CINEPAK */
             {

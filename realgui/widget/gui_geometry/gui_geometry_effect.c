@@ -928,27 +928,19 @@ static void gui_geometry_effect_prepare_common(gui_geometry_effect_t **slot,
 
     if (mask_changed)
     {
-        bool want_single;
-
-#if GUI_GEOMETRY_EFFECT_ENABLE_SPLIT
-        want_single = (in->single != 0u) || (gui_geometry_effect_interior(in->mode) != 0u);
-#else
-        want_single = true;
-#endif
-
         need_refresh = true;
         gui_geometry_effect_release_pieces(glow);
 
-        if (!want_single)
-        {
-            gui_geometry_cache_release(glow->single);
-            glow->single = NULL;
-        }
-        else
-        {
-            gui_geometry_cache_release(glow->band);
-            glow->band = NULL;
-        }
+#if GUI_GEOMETRY_EFFECT_ENABLE_SPLIT
+        bool want_single = (in->single != 0u) || (gui_geometry_effect_interior(in->mode) != 0u);
+
+        gui_geometry_cache_release(want_single ? glow->band : glow->single);
+        if (want_single) { glow->band = NULL; }
+        else             { glow->single = NULL; }
+#else
+        gui_geometry_cache_release(glow->band);
+        glow->band = NULL;
+#endif
 
         bool ok;
 #if GUI_GEOMETRY_EFFECT_ENABLE_SPLIT
