@@ -142,7 +142,8 @@ data:
       - wenjing_jiang
       - roy_xie
     file_list:
-      - realgui/engine/sw
+      - realgui/engine/blit
+      - realgui/engine/codec
     exclude_file_list: []
     lock_status: false
 
@@ -150,17 +151,9 @@ data:
     function_owner_list:
       - astor_zhang
     reviewer_list:
-      - howie_wang
-      - triton_yu
-      - shel_deng
-      - luke_sun
-      - sienna_shen
       - astor_zhang
-      - wenjing_jiang
-      - roy_xie
     file_list:
-      - realgui/engine/acc_rtk_ppev2.c
-      - realgui/engine/acc_rtk_ppe.c
+      - realgui/engine/accel_hal
     exclude_file_list: []
     lock_status: false
 
@@ -168,17 +161,11 @@ data:
     function_owner_list:
       - luke_sun
     reviewer_list:
-      - howie_wang
-      - triton_yu
-      - shel_deng
       - luke_sun
-      - sienna_shen
-      - astor_zhang
-      - wenjing_jiang
-      - roy_xie
     file_list:
-      - realgui/engine/draw_font.c
-      - realgui/engine/draw_font.h
+      - realgui/engine/draw/draw_font.c
+      - realgui/engine/draw/draw_font.h
+      - realgui/engine/font
     exclude_file_list: []
     lock_status: false
 
@@ -194,7 +181,8 @@ data:
       - astor_zhang
       - wenjing_jiang
       - roy_xie
-    file_list: []
+    file_list:
+      - realgui/input
     exclude_file_list: []
     lock_status: false
 
@@ -287,14 +275,8 @@ data:
     function_owner_list:
       - shel_deng
     reviewer_list:
-      - howie_wang
-      - triton_yu
       - shel_deng
-      - luke_sun
-      - sienna_shen
-      - astor_zhang
       - wenjing_jiang
-      - roy_xie
     file_list:
       - realgui/widget/gui_view
     exclude_file_list: []
@@ -305,16 +287,9 @@ data:
       - howie_wang
       - sienna_shen
     reviewer_list:
-      - howie_wang
-      - triton_yu
-      - shel_deng
-      - luke_sun
       - sienna_shen
-      - astor_zhang
-      - wenjing_jiang
-      - roy_xie
     file_list:
-      - realgui/widget/gui_3d
+      - realgui/widget/gui_lite3d
     exclude_file_list: []
     lock_status: false
 
@@ -322,7 +297,13 @@ data:
     function_owner_list:
       - howie_wang
     reviewer_list: []
-    file_list: []
+    file_list:
+      - SConscript
+      - CMakeLists.txt
+      - cmake
+      - simulator/win32/SConstruct
+      - simulator/win32/SConscript
+      - simulator/win32/CMakeLists.txt
     exclude_file_list: []
     lock_status: false
 repo_onwer:
