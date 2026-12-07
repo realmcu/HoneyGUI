@@ -1,0 +1,16 @@
+# for module compiling
+import os
+import sys
+
+from building import *
+
+cwd = GetCurrentDir()
+inc = [cwd]
+src = Glob('*.c') + Glob('*.cpp')
+
+if GetDepend(['CONFIG_REALTEK_GUI_KIT_CARD_LIST']):
+    objs = DefineGroup('realgui/kit', src, depend = [''], CPPPATH = inc)
+else:
+    objs = []
+
+Return('objs')

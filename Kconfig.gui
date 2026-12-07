@@ -164,18 +164,6 @@ config REALTEK_GUI_WIDGET_QBCODE
     bool "gui_qbcode - barcode / QR code"
     default y
 
-config REALTEK_GUI_WIDGET_SOCCER
-    bool "gui_soccer - 2.5D soccer"
-    default y
-
-config REALTEK_GUI_WIDGET_CARD_LIST
-    bool "gui_card_list - 3D perspective carousel"
-    default y
-
-config REALTEK_GUI_WIDGET_MENU_CELLULAR
-    bool "gui_menu_cellular - cellular menu"
-    default y
-
 config REALTEK_GUI_WIDGET_LITE3D
     bool "gui_lite3d - 3D rendering widget"
     depends on REALTEK_BUILD_LITE3D
@@ -196,6 +184,27 @@ config REALTEK_GUI_WIDGET_PARTICLE
 endmenu
 
 menu "HoneyGUI Kit Configuration"
+
+config REALTEK_GUI_KIT_CARD_LIST
+    bool "gui_card_list - 3D perspective carousel"
+    help
+      Cover-flow style carousel: a pool of card slots arranged in perspective,
+      the centred slot is selected. Off by default: the card size, the depth
+      falloff and the snap timing are all part of the look, so each product
+      tunes them rather than reusing the demo values.
+
+config REALTEK_GUI_KIT_MENU_CELLULAR
+    bool "gui_menu_cellular - cellular icon menu"
+    help
+      Honeycomb icon menu with two-axis scrolling and per-icon click
+      callbacks. Off by default: it assumes a launcher-style entry screen.
+
+config REALTEK_GUI_KIT_SOCCER
+    bool "gui_soccer - 2.5D soccer ball menu"
+    help
+      Six app icons mapped onto the 20 triangular faces of an icosahedron and
+      spun by touch. Off by default: it is the watch ball-menu scenario, not a
+      general-purpose 3D viewer.
 
 config REALTEK_GUI_KIT_SCRIBBLE
     bool "gui_scribble - dot-matrix handwriting pad"

@@ -125,7 +125,16 @@ All widgets inherit from `gui_obj_t` base object. Major widget types:
 - `gui_glass` - Glass/blur effects
 - `gui_video` - Video playback
 - `gui_geometry` - Geometric shapes
-- `gui_soccer` - 2.5D soccer demo
+
+### Kit System
+
+Opt-in functional kits in `realgui/kit/`: a widget plus one interaction
+scenario, off by default and enabled per project.
+
+- `gui_card_list` - Cover-flow 3-D carousel
+- `gui_menu_cellular` - Honeycomb launcher menu
+- `gui_scribble` - Dot-matrix handwriting pad
+- `gui_soccer` - Six app icons on a spinning icosahedron
 
 ### Application Structure
 
