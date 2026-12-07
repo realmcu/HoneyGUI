@@ -26,6 +26,9 @@ foreach(WIDGET_DIR ${WIDGET_DIRS})
     endif()
 endforeach()
 
+file(GLOB_RECURSE TMP_HEADERS "${REALGUI_DIR}/kit/*/*.h")
+list(APPEND HEADER_FILES ${TMP_HEADERS})
+
 file(GLOB_RECURSE TMP_HEADERS "${REALGUI_DIR}/server/*.h")
 list(APPEND HEADER_FILES ${TMP_HEADERS})
 
