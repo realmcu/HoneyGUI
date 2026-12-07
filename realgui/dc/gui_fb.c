@@ -153,8 +153,9 @@ static void obj_input_process(gui_obj_t *object)
 {
     GUI_ASSERT(object->name != NULL);
     gui_node_list_t *node = NULL;
+    gui_node_list_t *tmp = NULL;
 
-    gui_list_for_each(node, &object->child_list)
+    gui_list_for_each_safe(node, tmp, &object->child_list)
     {
         GUI_ASSERT(node != NULL);
         gui_obj_t *obj = gui_list_entry(node, gui_obj_t, brother_list);
@@ -183,8 +184,9 @@ static void obj_draw_prepare(gui_obj_t *object)
 {
     GUI_ASSERT(object->name != NULL);
     gui_node_list_t *node = NULL;
+    gui_node_list_t *tmp = NULL;
 
-    gui_list_for_each(node, &object->child_list)
+    gui_list_for_each_safe(node, tmp, &object->child_list)
     {
         GUI_ASSERT(node != NULL);
         gui_obj_t *obj = gui_list_entry(node, gui_obj_t, brother_list);
@@ -665,7 +667,6 @@ void gui_fb_disp(gui_obj_t *root, bool enable_event)
         gui_thread_mdelay(17);
     }
 
-
     obj_draw_end(root);
 
     gui_obj_event_dispatch(enable_event);
@@ -674,6 +675,4 @@ void gui_fb_disp(gui_obj_t *root, bool enable_event)
     obj_count = 0;
 
     dc->frame_count++;
-
-
 }

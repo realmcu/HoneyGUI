@@ -51,6 +51,30 @@ static void change_gif_to_palette(gui_gif_t *_this, gui_palette_file_t *palette)
     _this->draw_img->data = palette;
 }
 
+static uint32_t gui_gif_frame_interval_ms(gui_obj_t *obj, gui_gif_t *_this)
+{
+    uint32_t interval_ms = (uint32_t)_this->gif->gce.delay * 10U; /* GCE delay unit: 10ms */
+
+    if (interval_ms == 0U)
+    {
+        interval_ms = 100U;
+    }
+#ifdef GUI_GIF_FULLSCREEN_MIN_INTERVAL_MS
+#ifndef GUI_GIF_FULLSCREEN_MIN_SIDE_PX
+#define GUI_GIF_FULLSCREEN_MIN_SIDE_PX 300
+#endif
+    if (obj->w >= GUI_GIF_FULLSCREEN_MIN_SIDE_PX &&
+        obj->h >= GUI_GIF_FULLSCREEN_MIN_SIDE_PX &&
+        interval_ms < GUI_GIF_FULLSCREEN_MIN_INTERVAL_MS)
+    {
+        interval_ms = GUI_GIF_FULLSCREEN_MIN_INTERVAL_MS;
+    }
+#else
+    (void)obj;
+#endif
+    return interval_ms;
+}
+
 /**
  * @brief Timer callback for GIF animation frame updates
  */
@@ -73,7 +97,7 @@ static void gif_internal_timer_cb(void *param)
         gui_obj_stop_timer(obj);
         return;
     }
-    obj->timer->interval_ms = _this->gif->gce.delay * 10; // 10ms per frame
+    obj->timer->interval_ms = gui_gif_frame_interval_ms(obj, _this);
     obj->timer->expire_time = gui_ms_get() + obj->timer->interval_ms;
     gui_fb_change();
 }
@@ -345,7 +369,7 @@ static void gui_gif_ctor(gui_gif_t            *_this,
         {
             gd_rewind(_this->gif);
         }
-        gui_obj_create_timer(obj, _this->gif->gce.delay * 10, true, gif_internal_timer_cb);
+        gui_obj_create_timer(obj, gui_gif_frame_interval_ms(obj, _this), true, gif_internal_timer_cb);
         gui_obj_start_timer(obj);
     }
     else if (storage_type == IMG_SRC_FILESYS)
@@ -390,7 +414,7 @@ static void gui_gif_ctor(gui_gif_t            *_this,
         {
             gd_rewind(_this->gif);
         }
-        gui_obj_create_timer(obj, _this->gif->gce.delay * 10, true, gif_internal_timer_cb);
+        gui_obj_create_timer(obj, gui_gif_frame_interval_ms(obj, _this), true, gif_internal_timer_cb);
         gui_obj_start_timer(obj);
         _this->storage_type = IMG_SRC_MEMADDR;
     }
