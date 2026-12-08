@@ -529,6 +529,8 @@ static bool rect_add_raster(gui_rounded_rect_t *this, const rect_geom_t *g,
     if (is_new)
     {
         rect_raster(this, g, buffer + sizeof(gui_rgb_data_head_t), is_a8, x, y, pw, ph);
+        /* Publish CPU-written pixels before the PPE reads the payload. */
+        gui_get_dc()->cache_need_clean = true;
     }
 
     return gui_geometry_parts_add_image(&this->parts, GUI_BASE(this)->matrix, buffer,

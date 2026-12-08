@@ -69,6 +69,9 @@ static LIST_STYLE hml_list_style(const char *s)
         { "LIST_CLASSIC", LIST_CLASSIC }, { "LIST_CIRCLE", LIST_CIRCLE }, { "LIST_ZOOM", LIST_ZOOM },
         { "LIST_CARD", LIST_CARD },       { "LIST_FADE", LIST_FADE },     { "LIST_FAN", LIST_FAN },
         { "LIST_HELIX", LIST_HELIX },     { "LIST_CURL", LIST_CURL },
+        { "LIST_CIRCLE_ARC", LIST_CIRCLE_ARC },
+        { "LIST_ROUND_ARC", LIST_ROUND_ARC },
+        { "LIST_SAFE_ARC", LIST_SAFE_ARC },
     };
     for (size_t i = 0; s && i < sizeof(map) / sizeof(map[0]); i++)
     {
@@ -114,7 +117,7 @@ gui_obj_t *hml_create_list(gui_obj_t *parent, ezxml_t node)
     {
         gui_list_set_card_stack_location(list, (int16_t)hml_attr_int(node, "cardStackLocation", 0));
     }
-    if (style == LIST_CIRCLE)
+    if (style == LIST_CIRCLE || style == LIST_CIRCLE_ARC)
     {
         gui_list_set_circle_radius(list, (uint16_t)hml_attr_int(node, "circleRadius", vertical ? w : h));
     }

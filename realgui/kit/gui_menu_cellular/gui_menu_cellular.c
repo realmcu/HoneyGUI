@@ -280,6 +280,35 @@ gui_menu_cellular_t *gui_menu_cellular_create(void     *parent,
     }
     this->icon_size = icon_size;
 
+    /* Center any short grid whose content fits inside the viewport and keep it
+     * draggable instead of clamping to a positive minimum offset. */
+    if (array_size > 0 && this->ver_offset_min > 0)
+    {
+        int16_t min_x = INT16_MAX, max_x = INT16_MIN;
+        int16_t min_y = INT16_MAX, max_y = INT16_MIN;
+        gui_node_list_t *node;
+        gui_list_for_each(node, &this->base.child_list)
+        {
+            gui_obj_t *icon = gui_list_entry(node, gui_obj_t, brother_list);
+            if (icon->x < min_x) { min_x = icon->x; }
+            if (icon->x + icon->w > max_x) { max_x = icon->x + icon->w; }
+            if (icon->y < min_y) { min_y = icon->y; }
+            if (icon->y + icon->h > max_y) { max_y = icon->y + icon->h; }
+        }
+        if (min_x < max_x && min_y < max_y)
+        {
+            int16_t dx = (int16_t)(dc->screen_width / 2 - (min_x + max_x) / 2);
+            int16_t dy = (int16_t)(dc->screen_height / 2 - (min_y + max_y) / 2);
+            gui_list_for_each(node, &this->base.child_list)
+            {
+                gui_obj_t *icon = gui_list_entry(node, gui_obj_t, brother_list);
+                icon->x += dx;
+                icon->y += dy;
+            }
+        }
+        this->ver_offset_min = -icon_size / 2;
+    }
+
     gui_menu_cellular_adjust_image(&this->base);
     return this;
 }

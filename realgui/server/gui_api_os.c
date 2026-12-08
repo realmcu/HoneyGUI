@@ -237,6 +237,7 @@ static void *heap_lower_malloc(size_t n)
     ptr = tlsf_malloc(lower_tlsf, n);
     if (ptr == NULL)
     {
+        gui_log("[MEMOOM] lower fail n=%u\n", (unsigned)n);
         GUI_ASSERT(NULL != NULL);
     }
     return ptr;
@@ -406,6 +407,21 @@ char *gui_strdup(const char *s)
     }
 
     return dup;
+}
+
+void gui_mem_check_integrity(int *heap_status, int *pool_status)
+{
+    int heap = -1;
+    int pool = -1;
+    mem_lock();
+    if (tlsf != NULL)
+    {
+        heap = tlsf_check(tlsf);
+        pool = tlsf_check_pool(tlsf_get_pool(tlsf));
+    }
+    mem_unlock();
+    if (heap_status != NULL) { *heap_status = heap; }
+    if (pool_status != NULL) { *pool_status = pool; }
 }
 
 /* The walkers below log while the lock is held, so the port's log function

@@ -527,6 +527,7 @@ void gui_fb_clear(uint8_t *addr, gui_color_t color, uint32_t len/*pixel count*/)
         p->a = (uint8_t)((uint8_t)color.color.rgba.a & 0x0Fu) * 0x11u;
         gui_memset8((uint8_t *)addr, pixel, len / 2);
     }
+    dc->cache_need_clean = true;
 }
 
 

@@ -136,6 +136,31 @@ static void gui_list_update_bar(gui_obj_t *obj)
 
 static void gui_list_wrap_loop_offset(gui_list_t *_this);
 
+/**
+ * @brief LIST_SAFE_ARC scroll range: every note, first to last, can reach the screen center.
+ * @param center_offset Offset that centers note 0 on the screen; also the auto-align origin.
+ * @return false for other styles.
+ */
+static bool gui_list_safe_arc_range(gui_list_t *_this, int *center_offset, int *offset_min,
+                                    int *offset_max)
+{
+    if (_this->style != LIST_SAFE_ARC)
+    {
+        return false;
+    }
+    int abs_x = 0;
+    int abs_y = 0;
+    gui_obj_absolute_xy(GUI_BASE(_this), &abs_x, &abs_y);
+    int screen_center = (_this->dir == HORIZONTAL) ? (int)gui_get_screen_width() / 2 - abs_x
+                        : (int)gui_get_screen_height() / 2 - abs_y;
+    int grid_size = _this->note_length + _this->space;
+    int last_index = (_this->note_num > 0) ? (int)_this->note_num - 1 : 0;
+    *center_offset = screen_center - _this->note_length / 2;
+    *offset_max = *center_offset;
+    *offset_min = *center_offset - last_index * grid_size;
+    return true;
+}
+
 // Add inertia effect while tp released
 static void gui_list_inertia_motion(gui_obj_t *obj)
 {
@@ -176,12 +201,18 @@ static void gui_list_inertia_motion(gui_obj_t *obj)
         hard_offset_min = soft_offset_min;
         hard_offset_max = soft_offset_max;
     }
+    int align_origin = 0;
+    if (gui_list_safe_arc_range(_this, &align_origin, &hard_offset_min, &hard_offset_max))
+    {
+        soft_offset_min = hard_offset_min - _this->out_scope;
+        soft_offset_max = hard_offset_max + _this->out_scope;
+    }
     if (!_this->inertia || _this->speed == 0)
     {
         if (!_this->loop && (_this->offset > hard_offset_max || _this->offset < hard_offset_min))
         {
             float e_factor = 0.2f;
-            int16_t target = _this->offset >= 0 ? hard_offset_max : hard_offset_min;
+            int16_t target = _this->offset > hard_offset_max ? hard_offset_max : hard_offset_min;
             int16_t distance = target - _this->offset;
             int delta = (int16_t)(distance * e_factor); //exponential decay
             if (delta == 0) { delta = (distance > 0) ? 1 : -1; }
@@ -192,7 +223,7 @@ static void gui_list_inertia_motion(gui_obj_t *obj)
             int16_t grid_size = _this->note_length + _this->space;
             if (grid_size == 0) { return; }
 
-            int16_t remainder = _this->offset % grid_size;
+            int16_t remainder = (_this->offset - align_origin) % grid_size;
             if (remainder == 0) { return; }
             int16_t distance;
             int16_t half_grid = grid_size / 2;
@@ -567,7 +598,8 @@ static void gui_list_note_input_process(gui_obj_t *obj)
     {
         int16_t x_old = obj->x;
         obj->x = _this->start_x + list->offset;
-        if ((list->style >= LIST_FAN) && list->speed)
+        /* Only rotate styles; do not let appended enums (e.g. LIST_CIRCLE_ARC) inherit this. */
+        if ((list->style >= LIST_FAN) && (list->style <= LIST_CURL) && list->speed)
         {
             if (x_old + obj->w <= 0 && obj->x + obj->w > 0)
             {
@@ -583,7 +615,7 @@ static void gui_list_note_input_process(gui_obj_t *obj)
     {
         int16_t y_old = obj->y;
         obj->y = _this->start_y + list->offset;
-        if ((list->style >= LIST_FAN) && list->speed)
+        if ((list->style >= LIST_FAN) && (list->style <= LIST_CURL) && list->speed)
         {
             if (y_old + obj->h <= 0 && obj->y + obj->h > 0)
             {
@@ -597,7 +629,11 @@ static void gui_list_note_input_process(gui_obj_t *obj)
     }
 }
 
-static void gui_list_note_circle(gui_obj_t *obj)
+/**
+ * @brief LIST_CIRCLE: sagitta offset toward circle center (upstream behavior).
+ * @return signed distance from viewport mid to note mid (along scroll axis).
+ */
+static int32_t gui_list_note_circle_apply_offset(gui_obj_t *obj)
 {
     gui_list_t *list = (gui_list_t *)obj->parent;
     matrix_translate(-obj->x, -obj->y, obj->matrix);
@@ -615,7 +651,157 @@ static void gui_list_note_circle(gui_obj_t *obj)
     {
         obj->x = coord;
     }
+    return diff;
+}
+
+static void gui_list_note_circle(gui_obj_t *obj)
+{
+    (void)gui_list_note_circle_apply_offset(obj);
     matrix_translate(obj->x, obj->y, obj->matrix);
+}
+
+/**
+ * @brief LIST_CIRCLE_ARC: circle sagitta offset + edge shrink/fade.
+ *   n = |centerDelta| / step
+ *   scale   = max(0.70, 1 - 0.14 * n)
+ *   opacity = max(0.48, 1 - 0.20 * n)
+ */
+static void gui_list_note_circle_arc(gui_obj_t *obj)
+{
+    gui_list_t *list = (gui_list_t *)obj->parent;
+    int32_t diff = gui_list_note_circle_apply_offset(obj);
+
+    float step = (float)list->note_length + (float)list->space;
+    if (step < 1.0f)
+    {
+        step = 1.0f;
+    }
+    float n = fabsf((float)diff) / step;
+    float scale = 1.0f - 0.14f * n;
+    if (scale < 0.70f)
+    {
+        scale = 0.70f;
+    }
+    float opacity = 1.0f - 0.20f * n;
+    if (opacity < 0.48f)
+    {
+        opacity = 0.48f;
+    }
+    obj->opacity_value = (uint8_t)(opacity * (float)UINT8_MAX + 0.5f);
+
+    matrix_translate(obj->x, obj->y, obj->matrix);
+    matrix_translate(obj->w / 2.0f, obj->h / 2.0f, obj->matrix);
+    matrix_scale(scale, scale, obj->matrix);
+    matrix_translate(-obj->w / 2.0f, -obj->h / 2.0f, obj->matrix);
+}
+
+/**
+ * @brief LIST_ROUND_ARC: Watch preview round-lists.js mode=arc (unchanged CIRCLE_ARC kept).
+ *   n = |centerDelta| / step
+ *   scale   = max(0.70, 1 - 0.14 * n)
+ *   opacity = max(0.48, 1 - 0.20 * n)
+ *   shift   = min(24, 6 * n * n)   // quadratic inward translate, not circle sagitta
+ */
+static void gui_list_note_round_arc(gui_obj_t *obj)
+{
+    gui_list_t *list = (gui_list_t *)obj->parent;
+    matrix_translate(-obj->x, -obj->y, obj->matrix);
+
+    int32_t diff = (list->dir == HORIZONTAL)
+                   ? (list->base.w / 2 - (obj->x + list->note_length / 2))
+                   : (list->base.h / 2 - (obj->y + list->note_length / 2));
+
+    float step = (float)list->note_length + (float)list->space;
+    if (step < 1.0f)
+    {
+        step = 1.0f;
+    }
+    float n = fabsf((float)diff) / step;
+    float scale = 1.0f - 0.14f * n;
+    if (scale < 0.70f)
+    {
+        scale = 0.70f;
+    }
+    float opacity = 1.0f - 0.20f * n;
+    if (opacity < 0.48f)
+    {
+        opacity = 0.48f;
+    }
+    float shift = 6.0f * n * n;
+    if (shift > 24.0f)
+    {
+        shift = 24.0f;
+    }
+    obj->opacity_value = (uint8_t)(opacity * (float)UINT8_MAX + 0.5f);
+
+    if (list->dir == HORIZONTAL)
+    {
+        matrix_translate(obj->x, (float)obj->y + shift, obj->matrix);
+    }
+    else
+    {
+        matrix_translate((float)obj->x + shift, obj->y, obj->matrix);
+    }
+    matrix_translate(obj->w / 2.0f, obj->h / 2.0f, obj->matrix);
+    matrix_scale(scale, scale, obj->matrix);
+    matrix_translate(-obj->w / 2.0f, -obj->h / 2.0f, obj->matrix);
+}
+
+/**
+ * @brief LIST_SAFE_ARC: largest center-anchored scale s whose note box fits the safe circle.
+ *   (dx + s * w / 2)^2 + (dy + s * h / 2)^2 <= R^2, dx/dy = |note center - screen center|
+ *   s >= min_scale: scale only; otherwise keep min_scale and fade by (s / min_scale)^2.
+ */
+static void gui_list_note_safe_arc(gui_obj_t *obj)
+{
+    gui_list_t *list = (gui_list_t *)obj->parent;
+    int list_x = 0;
+    int list_y = 0;
+    gui_obj_absolute_xy(GUI_BASE(list), &list_x, &list_y);
+
+    float half_w = obj->w / 2.0f;
+    float half_h = obj->h / 2.0f;
+    float dx = fabsf((float)(list_x + obj->x) + half_w - (float)gui_get_screen_width() / 2.0f);
+    float dy = fabsf((float)(list_y + obj->y) + half_h - (float)gui_get_screen_height() / 2.0f);
+    float r = (float)list->safe_radius;
+
+    float a = half_w * half_w + half_h * half_h;
+    float b = 2.0f * (dx * half_w + dy * half_h);
+    float c = dx * dx + dy * dy - r * r;
+    float scale = 0.0f;
+    if (c < 0.0f && a > 0.0f)
+    {
+        scale = (-b + sqrtf(b * b - 4.0f * a * c)) / (2.0f * a);
+    }
+    if (scale > 1.0f)
+    {
+        scale = 1.0f;
+    }
+
+    float min_scale = (float)list->safe_min_scale / 100.0f;
+    float opacity = 1.0f;
+    if (scale < min_scale)
+    {
+        opacity = (min_scale > 0.0f) ? scale / min_scale : 0.0f;
+        opacity *= opacity;
+        scale = min_scale;
+    }
+    obj->opacity_value = (uint8_t)(opacity * (float)UINT8_MAX + 0.5f);
+
+    /* Text converted to an image blends with the text widget's opacity, not the note's. */
+    gui_node_list_t *node = NULL;
+    gui_list_for_each(node, &obj->child_list)
+    {
+        gui_obj_t *child = gui_list_entry(node, gui_obj_t, brother_list);
+        if (child->type == TEXTBOX)
+        {
+            child->opacity_value = obj->opacity_value;
+        }
+    }
+
+    matrix_translate(half_w, half_h, obj->matrix);
+    matrix_scale(scale, scale, obj->matrix);
+    matrix_translate(-half_w, -half_h, obj->matrix);
 }
 
 static void gui_list_note_zoom(gui_obj_t *obj)
@@ -860,6 +1046,15 @@ static void gui_list_note_transform(gui_obj_t *obj)
     case LIST_CIRCLE:
         gui_list_note_circle(obj);
         break;
+    case LIST_CIRCLE_ARC:
+        gui_list_note_circle_arc(obj);
+        break;
+    case LIST_ROUND_ARC:
+        gui_list_note_round_arc(obj);
+        break;
+    case LIST_SAFE_ARC:
+        gui_list_note_safe_arc(obj);
+        break;
     case LIST_ZOOM:
         gui_list_note_zoom(obj);
         break;
@@ -878,6 +1073,7 @@ static void gui_list_note_transform(gui_obj_t *obj)
     case LIST_FADE:
         gui_list_note_fade(obj);
         break;
+    case LIST_CLASSIC:
     default:
         break;
     }
@@ -995,6 +1191,14 @@ static void gui_list_pressing_cb(void *object, gui_event_t *e)
 
     default:
         break;
+    }
+    int center_offset = 0;
+    int safe_min = 0;
+    int safe_max = 0;
+    if (gui_list_safe_arc_range(_this, &center_offset, &safe_min, &safe_max))
+    {
+        offset_min = safe_min - _this->out_scope;
+        offset_max = safe_max + _this->out_scope;
     }
     // Limiting the range of movement
     if (!_this->loop)
@@ -1222,6 +1426,13 @@ gui_list_t *gui_list_create(void       *parent,
         _this->total_length = h;
         _this->circle_radius = _this->base.w;
     }
+    {
+        uint32_t screen_w = gui_get_screen_width();
+        uint32_t screen_h = gui_get_screen_height();
+        uint32_t short_side = (screen_w < screen_h) ? screen_w : screen_h;
+        _this->safe_radius = (uint16_t)((short_side > 24u) ? (short_side / 2u - 12u) : (short_side / 2u));
+        _this->safe_min_scale = 70;
+    }
     GET_BASE(_this)->obj_cb = gui_list_cb;
     GET_BASE(_this)->has_input_process_cb = true;
     GET_BASE(_this)->has_pre_process_cb = true;
@@ -1323,6 +1534,14 @@ void gui_list_set_offset(gui_list_t *list, int16_t offset)
         offset_max = center_padding + list->out_scope;
         offset_min = center_padding - (list->total_length - list->note_length) - list->out_scope;
     }
+    int center_offset = 0;
+    int safe_min = 0;
+    int safe_max = 0;
+    if (gui_list_safe_arc_range(list, &center_offset, &safe_min, &safe_max))
+    {
+        offset_min = safe_min;
+        offset_max = safe_max;
+    }
     if (!list->loop)
     {
         if (offset > offset_max)
@@ -1351,6 +1570,12 @@ void gui_list_set_card_stack_location(gui_list_t *list, int16_t location)
 void gui_list_set_circle_radius(gui_list_t *list, uint16_t radius)
 {
     list->circle_radius = radius;
+}
+
+void gui_list_set_safe_area(gui_list_t *list, uint16_t radius, uint8_t min_scale_percent)
+{
+    list->safe_radius = radius;
+    list->safe_min_scale = (min_scale_percent > 100u) ? 100u : min_scale_percent;
 }
 
 void gui_list_enable_loop(gui_list_t *list, bool loop)

@@ -109,6 +109,8 @@ void *gui_realloc(void *ptr_old, size_t n);
 void gui_free(void *rmem);
 bool gui_mem_is_lower(const void *ptr);
 void gui_mem_debug(void);
+/* Thread-context diagnostics, serialized with GUI allocation/free. Never ISR. */
+void gui_mem_check_integrity(int *heap_status, int *pool_status);
 char *gui_strdup(const char *s);
 
 void *gui_lower_malloc(size_t n);

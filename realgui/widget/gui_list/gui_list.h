@@ -29,13 +29,16 @@ extern "C" {
 typedef enum
 {
     LIST_CLASSIC = 0,      ///< Classic list.
-    LIST_CIRCLE,           ///< Circle list.
+    LIST_CIRCLE,           ///< Circle list (sagitta offset only).
     LIST_ZOOM,             ///< Zoom center list.
     LIST_CARD,             ///< Stack like card.
     LIST_FADE,             ///< Fade in.
     LIST_FAN,              ///< Rotate like fan.
     LIST_HELIX,            ///< Rotate like helix.
     LIST_CURL,             ///< Rotate curly.
+    LIST_CIRCLE_ARC,       ///< Circle sagitta + edge scale/fade.
+    LIST_ROUND_ARC,        ///< Round arc: quadratic lateral shift + edge scale/fade.
+    LIST_SAFE_ARC,         ///< Geometric scale keeping each note box inside the round safe circle.
 } LIST_STYLE;
 
 /* LIST_STYLE enum end*/
@@ -87,6 +90,8 @@ typedef struct gui_list
     gui_color_t bar_color;
 
     uint8_t checksum;
+    uint8_t safe_min_scale;    // Minimum scale in percent; below it notes fade out. Only support SAFE_ARC style.
+    uint16_t safe_radius;      // Screen-centered safe circle radius. Only support SAFE_ARC style.
 } gui_list_t;
 
 /** @brief List Note Structure. */
@@ -196,11 +201,19 @@ void gui_list_set_note_num(gui_list_t *list, uint16_t num);
 void gui_list_set_card_stack_location(gui_list_t *list, int16_t location);
 
 /**
- * @brief Set circle radius, only valid when list style is LIST_CIRCLE, default is half of list width or height.
+ * @brief Set circle radius, valid for LIST_CIRCLE / LIST_CIRCLE_ARC; default is half of list width or height.
  * @param list Pointer to the list widget.
  * @param radius Circle radius.
  */
 void gui_list_set_circle_radius(gui_list_t *list, uint16_t radius);
+
+/**
+ * @brief Set the safe circle used by LIST_SAFE_ARC; default radius is half of the shorter screen side minus 12, min scale 70%.
+ * @param list Pointer to the list widget.
+ * @param radius Safe circle radius around the screen center.
+ * @param min_scale_percent Smallest note scale in percent; notes needing less fade out instead.
+ */
+void gui_list_set_safe_area(gui_list_t *list, uint16_t radius, uint8_t min_scale_percent);
 
 /**
  * @brief Set out scope of list, which is the distance that can be slightly exceeded when scrolling.

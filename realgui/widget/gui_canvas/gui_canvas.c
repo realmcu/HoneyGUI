@@ -95,6 +95,7 @@ static void gui_canvas_widget_nanovg_draw_cb(gui_obj_t *obj)
 
         nvgEndFrame(vg);
         nvgDeleteAGGE(vg);
+        dc->cache_need_clean = true;
     }
 }
 

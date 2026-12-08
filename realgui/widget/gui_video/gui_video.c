@@ -43,6 +43,7 @@
 #define YUV_SAMPLE_422 0x21
 #define YUV_SAMPLE_420 0x22
 #define YUV_SAMPLE_400 0x01
+#define VIDEO_JPEG_HW_ALIGN 256u
 // #define YUV_SAMPLE_224 0x12
 /*============================================================================*
  *                            Variables
@@ -52,6 +53,26 @@
 /*============================================================================*
  *                           Private Functions
  *============================================================================*/
+
+static size_t video_jpeg_staging_alloc_size(uint32_t image_size)
+{
+    /*
+     * BBC_RD_PTR advances to a 256-byte boundary after consuming the valid
+     * stream. Keep one hardware grain plus the 8-byte alignment slack so the
+     * JPU never reads past the allocation tail.
+     */
+    return (size_t)image_size + VIDEO_JPEG_HW_ALIGN + 7u;
+}
+
+static void video_jpeg_clear_hw_padding(uint8_t *data, uint32_t image_size)
+{
+    uint32_t padded_size = ((image_size + VIDEO_JPEG_HW_ALIGN - 1u) /
+                            VIDEO_JPEG_HW_ALIGN) * VIDEO_JPEG_HW_ALIGN;
+    if (padded_size > image_size)
+    {
+        memset(data + image_size, 0, padded_size - image_size);
+    }
+}
 
 __attribute__((weak))  int gui_h264bsd_get_frame(void *gui_decoder, uint8_t *frame_buff,
                                                  uint32_t buff_size) {GUI_UNUSED(gui_decoder); GUI_UNUSED(frame_buff); GUI_UNUSED(buff_size); gui_log("h264bsd decoder is not enabled\n"); return 0;};
@@ -157,8 +178,6 @@ static int get_jpeg_size(const unsigned char *jpeg_data, size_t jpeg_size, uint1
                         *height = ((*height + 7) >> 3) << 3;
                     }
                 }
-
-                gui_log("align w %d h %d ", *width, *height);
             }
             return 0; // Success
         }
@@ -323,7 +342,7 @@ static void gui_video_draw(gui_obj_t *obj)
             uint32_t *array = (uint32_t *)this->array;
             img_sz = array[this->frame_cur + 1] - array[this->frame_cur];
             // gui_log(" %d  %d, %d, sz %d \n", this->frame_cur, array[this->frame_cur + 1], array[this->frame_cur], img_sz);
-            img_data_raw = (uint8_t *)gui_malloc(img_sz + 8);
+            img_data_raw = (uint8_t *)gui_malloc(video_jpeg_staging_alloc_size(img_sz));
             if (!img_data_raw)
             {
                 gui_log("gui_video_draw malloc error! \n");
@@ -333,12 +352,19 @@ static void gui_video_draw(gui_obj_t *obj)
 
             const char *fn = this->data;
             gui_vfs_file_t *fp;
+            int read_len = -1;
 
             fp = gui_vfs_open(fn, GUI_VFS_READ);
             if (fp != NULL)
             {
-                gui_vfs_seek(fp, array[this->frame_cur], GUI_VFS_SEEK_SET);
-                gui_vfs_read(fp, img_data, img_sz);
+                if (gui_vfs_seek(fp, array[this->frame_cur], GUI_VFS_SEEK_SET) < 0)
+                {
+                    gui_vfs_close(fp);
+                    gui_log("gui_video_draw seek error!\n");
+                    gui_free(img_data_raw);
+                    return;
+                }
+                read_len = gui_vfs_read(fp, img_data, img_sz);
                 gui_vfs_close(fp);
             }
             else
@@ -346,24 +372,47 @@ static void gui_video_draw(gui_obj_t *obj)
                 gui_log("gui_video_draw open error! \n");
             }
 
-
-            if (*(uint16_t *)img_data != 0xd8ff || *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff)
+            if (fp == NULL || read_len < 0 || (uint32_t)read_len != img_sz ||
+                img_sz < 4 ||
+                img_data[0] != 0xff || img_data[1] != 0xd8 ||
+                img_data[img_sz - 2] != 0xff || img_data[img_sz - 1] != 0xd9)
             {
-                gui_log("gui_video_draw load error! \n");
+                gui_log("gui_video_draw invalid jpeg read=%d size=%u\n",
+                        read_len, (unsigned)img_sz);
+                gui_free(img_data_raw);
+                return;
             }
+            video_jpeg_clear_hw_padding(img_data, img_sz);
 
         }
         else if (this->storage_type == IMG_SRC_MEMADDR)
         {
-            img_data = this->array[this->frame_cur];
+            uint8_t *img_src = this->array[this->frame_cur];
             img_sz = this->array[this->frame_cur + 1] - this->array[this->frame_cur];
+            if (img_sz < 4 ||
+                img_src[0] != 0xff || img_src[1] != 0xd8 ||
+                img_src[img_sz - 2] != 0xff || img_src[img_sz - 1] != 0xd9)
+            {
+                gui_log("gui_video_draw invalid memory jpeg size=%u\n",
+                        (unsigned)img_sz);
+                return;
+            }
+            img_data_raw = (uint8_t *)gui_malloc(video_jpeg_staging_alloc_size(img_sz));
+            if (!img_data_raw)
+            {
+                gui_log("gui_video_draw malloc error! \n");
+                return;
+            }
+            img_data = img_data_raw;
+            memcpy(img_data, img_src, img_sz);
+            video_jpeg_clear_hw_padding(img_data, img_sz);
         }
         else if (this->storage_type == IMG_SRC_FTL)
         {
             uint32_t *array = (uint32_t *)this->array;
             img_sz = array[this->frame_cur + 1] - array[this->frame_cur];
             // gui_log(" %d  %d, %d, sz %d \n", this->frame_cur, array[this->frame_cur + 1], array[this->frame_cur], img_sz);
-            img_data_raw = (uint8_t *)gui_malloc(img_sz + 8);
+            img_data_raw = (uint8_t *)gui_malloc(video_jpeg_staging_alloc_size(img_sz));
             if (!img_data_raw)
             {
                 gui_log("gui_video_draw malloc error! \n");
@@ -376,10 +425,16 @@ static void gui_video_draw(gui_obj_t *obj)
             fp += array[this->frame_cur];
             gui_ftl_read(fp, img_data, img_sz);
 
-            if (*(uint16_t *)img_data != 0xd8ff || *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff)
+            if (img_sz < 4 ||
+                img_data[0] != 0xff || img_data[1] != 0xd8 ||
+                img_data[img_sz - 2] != 0xff || img_data[img_sz - 1] != 0xd9)
             {
-                gui_log("gui_video_draw load error! \n");
+                gui_log("gui_video_draw invalid ftl jpeg size=%u\n",
+                        (unsigned)img_sz);
+                gui_free(img_data_raw);
+                return;
             }
+            video_jpeg_clear_hw_padding(img_data, img_sz);
         }
         // gui_log("%d off 0x%x, %d\n", this->frame_cur, img_data - (uint8_t *)this->data, img_sz);
 
@@ -390,6 +445,11 @@ static void gui_video_draw(gui_obj_t *obj)
         if (!frame_buff)
         {
             gui_log("decode video file failed");
+            if (img_data_raw)
+            {
+                gui_free(img_data_raw);
+                img_data_raw = NULL;
+            }
             return ;
         }
 
@@ -402,12 +462,10 @@ static void gui_video_draw(gui_obj_t *obj)
 
         // gui_log("this frame_buff  0x%x\n", this->frame_buff);
 
-        if (this->storage_type == IMG_SRC_FILESYS || this->storage_type == IMG_SRC_FTL)
+        if (img_data_raw)
         {
-            if (img_data_raw)
-            {
-                gui_free(img_data_raw);
-            }
+            gui_free(img_data_raw);
+            img_data_raw = NULL;
         }
 
     }
@@ -445,7 +503,7 @@ static void gui_video_draw(gui_obj_t *obj)
                         img_sz = chunk[this->frame_chunk_cur].len;
                         // gui_log(" %d  %d, sz %d \n", this->frame_chunk_cur, chunk[this->frame_chunk_cur].data, img_sz);
 
-                        img_data_raw = (uint8_t *)gui_malloc(img_sz + 8);
+                        img_data_raw = (uint8_t *)gui_malloc(video_jpeg_staging_alloc_size(img_sz));
                         if (!img_data_raw)
                         {
                             gui_log("gui_video_draw malloc error! \n");
@@ -455,15 +513,28 @@ static void gui_video_draw(gui_obj_t *obj)
                         img_data = (uint8_t *)((((uintptr_t)img_data_raw + 7) >> 3) << 3);
 
 
-                        gui_vfs_seek(fp, (uintptr_t)chunk[this->frame_chunk_cur].offset, GUI_VFS_SEEK_SET);
-                        gui_vfs_read(fp, img_data, img_sz);
-
-                        if ((*(uint16_t *)img_data != 0xd8ff || *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff))
+                        if (gui_vfs_seek(fp, (uintptr_t)chunk[this->frame_chunk_cur].offset,
+                                         GUI_VFS_SEEK_SET) < 0)
                         {
-                            gui_log("gui_video_draw load error! \n");
+                            gui_log("gui_video_draw seek error! \n");
+                            gui_free(img_data_raw);
+                            img_data_raw = NULL;
                             gui_vfs_close(fp);
                             return;
                         }
+                        int read_len = gui_vfs_read(fp, img_data, img_sz);
+
+                        if (img_sz < 4 || read_len < 0 || (uint32_t)read_len != img_sz ||
+                            (*(uint16_t *)img_data != 0xd8ff ||
+                             *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff))
+                        {
+                            gui_log("gui_video_draw load error! \n");
+                            gui_free(img_data_raw);
+                            img_data_raw = NULL;
+                            gui_vfs_close(fp);
+                            return;
+                        }
+                        video_jpeg_clear_hw_padding(img_data, img_sz);
                     }
                     else if (frame_cnt > this->frame_cur)
                     {
@@ -485,6 +556,11 @@ static void gui_video_draw(gui_obj_t *obj)
                         if (!audio_data)
                         {
                             gui_log("gui_video_draw malloc error! \n");
+                            if (img_data_raw)
+                            {
+                                gui_free(img_data_raw);
+                                img_data_raw = NULL;
+                            }
                             gui_vfs_close(fp);
                             return ;
                         }
@@ -498,6 +574,11 @@ static void gui_video_draw(gui_obj_t *obj)
                 else
                 {
                     gui_log("avi: unknown chunk type\n");
+                    if (img_data_raw)
+                    {
+                        gui_free(img_data_raw);
+                        img_data_raw = NULL;
+                    }
                     gui_vfs_close(fp);
                     return;
                 }
@@ -581,7 +662,7 @@ static void gui_video_draw(gui_obj_t *obj)
                         img_sz = chunk[this->frame_chunk_cur].len;
                         // gui_log(" %d  %d, sz %d \n", this->frame_chunk_cur, chunk[this->frame_chunk_cur].offset, img_sz);
 
-                        img_data_raw = (uint8_t *)gui_malloc(img_sz + 8);
+                        img_data_raw = (uint8_t *)gui_malloc(video_jpeg_staging_alloc_size(img_sz));
                         if (!img_data_raw)
                         {
                             gui_log("gui_video_draw malloc error! \n");
@@ -591,11 +672,16 @@ static void gui_video_draw(gui_obj_t *obj)
 
                         gui_ftl_read(fp + chunk[this->frame_chunk_cur].offset, img_data, img_sz);
 
-                        if ((*(uint16_t *)img_data != 0xd8ff || *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff))
+                        if (img_sz < 4 ||
+                            (*(uint16_t *)img_data != 0xd8ff ||
+                             *(uint16_t *)(img_data + img_sz - 2) != 0xd9ff))
                         {
                             gui_log("gui_video_draw load error! \n");
+                            gui_free(img_data_raw);
+                            img_data_raw = NULL;
                             return;
                         }
+                        video_jpeg_clear_hw_padding(img_data, img_sz);
                     }
                     else if (frame_cnt > this->frame_cur)
                     {
@@ -643,6 +729,12 @@ static void gui_video_draw(gui_obj_t *obj)
         if (!frame_buff)
         {
             gui_log("decode video file failed");
+            /* Must free staging JPEG even when JPU fails — else ~9KB/frame leak → OOM/hang. */
+            if (img_data_raw)
+            {
+                gui_free(img_data_raw);
+                img_data_raw = NULL;
+            }
             return ;
         }
 
@@ -660,6 +752,7 @@ static void gui_video_draw(gui_obj_t *obj)
             if (img_data_raw)
             {
                 gui_free(img_data_raw);
+                img_data_raw = NULL;
             }
         }
     }

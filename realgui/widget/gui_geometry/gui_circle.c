@@ -335,6 +335,8 @@ static uint8_t *circle_payload(gui_circle_t *this, const circle_geom_t *g,
     if (buffer != NULL && is_new)
     {
         circle_raster(this, g, buffer + sizeof(gui_rgb_data_head_t), is_a8, ox, oy, pw, ph);
+        /* Publish CPU-written pixels before the PPE reads the payload. */
+        gui_get_dc()->cache_need_clean = true;
     }
     return buffer;
 }
