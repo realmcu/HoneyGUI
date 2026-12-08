@@ -77,7 +77,7 @@ The :cpp:any:`gui_list_set_inertia` function can be used to set list widget iner
 
 Set List Widget Loop
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-The :cpp:any:`gui_list_enable_loop` function can be used to set list widget loop. When the total length of the list widget is greater than the width or height of the list widget, the loop effect will be enabled.
+The :cpp:any:`gui_list_enable_loop` function can be used to set list widget loop. When the total length of the list widget is greater than the width or height of the list widget, the loop effect will be enabled. Loop is turned off for ``LIST_CARD``, for keep note alive and for ``LIST_SAFE_ARC``.
 
 Set List Widget Area Display
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -86,7 +86,32 @@ The :cpp:any:`gui_list_enable_area_display` function can be used to enable area 
 
 Set List Widget Keep Note Alive
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-The :cpp:any:`gui_list_keep_note_alive` function can be used to set list widget keep note alive. By default, the parameter is set to ``false`` for dynamic creating, and the memory and CPU usage will be saved.
+The :cpp:any:`gui_list_keep_note_alive` function can be used to set list widget keep note alive. By default, the parameter is set to ``false`` for dynamic creating, and the memory and CPU usage will be saved. Keep note alive can't be enabled while loop is enabled.
+
+
+Set Safe Arc Area
+~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_list_set_safe_area` function sets the safe circle used by ``LIST_SAFE_ARC``: the radius of the circle centered on the screen center and the minimum scale in percent (0 ~ 100). The default radius is half of the shorter screen side minus 12 and the default minimum scale is 70. Each note is scaled by its own size so that the whole note stays inside the safe circle; a note that would need less than the minimum scale fades out instead of shrinking further.
+
+
+Scroll to Note
+~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_list_scroll_to_note` function scrolls smoothly to the given note. The index is 0-based and must be lower than the note number; in loop mode the shorter way around the ring is picked automatically, and the list stops exactly on the display position of that note. Inertia motion is not used during the scroll, the inertia of the list is turned off by the call and :cpp:any:`gui_list_set_inertia` has to be called again to restore it.
+
+
+Jump to Note
+~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_list_jump_to_note` function jumps to the given note with the same parameter as :cpp:any:`gui_list_scroll_to_note`, but it writes the offset directly without any animation. As with scrolling, the inertia of the list is turned off by the call and :cpp:any:`gui_list_set_inertia` has to be called again to restore it.
+
+
+Get Current Note Index
+~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_list_get_current_note_index` function returns the index of the note at the display position, from 0 to note number minus 1. The display position depends on the style: ``LIST_ZOOM`` uses the middle of the list, ``LIST_CARD`` the end of the list, ``LIST_SAFE_ARC`` the screen center and every other style the start of the list. It can be combined with :cpp:any:`gui_list_scroll_to_note` to scroll page by page.
+
+
+Enable List Widget Scroll
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_list_enable_scroll` function enables the touch scrolling of the list, which is ``true`` by default. Once disabled the touch no longer moves the list, while :cpp:any:`gui_list_scroll_to_note` and :cpp:any:`gui_list_jump_to_note` still move it from code.
 
 
 Example

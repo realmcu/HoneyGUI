@@ -69,6 +69,8 @@ static LIST_STYLE hml_list_style(const char *s)
         { "LIST_CLASSIC", LIST_CLASSIC }, { "LIST_CIRCLE", LIST_CIRCLE }, { "LIST_ZOOM", LIST_ZOOM },
         { "LIST_CARD", LIST_CARD },       { "LIST_FADE", LIST_FADE },     { "LIST_FAN", LIST_FAN },
         { "LIST_HELIX", LIST_HELIX },     { "LIST_CURL", LIST_CURL },
+        { "LIST_ROUND_ARC", LIST_ROUND_ARC },
+        { "LIST_SAFE_ARC", LIST_SAFE_ARC },
     };
     for (size_t i = 0; s && i < sizeof(map) / sizeof(map[0]); i++)
     {

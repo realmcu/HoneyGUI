@@ -30,10 +30,17 @@ The :cpp:any:`gui_view_descriptor_register` function can be used to register des
    :start-after: /* gui_view_descriptor start*/
    :end-before: /* gui_view_descriptor end*/
 
+``keep`` set to ``true`` keeps the view resident instead of destroying it on switch-out, and pre-creates it when the descriptor is registered. ``use_snapshot`` set to ``true`` renders the view from a cached snapshot during switch in and out, which needs extra RAM for the snapshot buffer. ``snapshot_data`` is a double pointer to the snapshot buffer, used the same way as ``pView``.
+
 
 Get Descriptor of View by Name
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 The :cpp:any:`gui_view_descriptor_get` function can be used to get the view descriptor with the corresponding ``name``  by passing in the string.
+
+
+Get View by Name
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_get` function can be used to get the view pointer with the corresponding ``name`` by passing in the string. It returns the view the descriptor points to through ``pView``, so it only works once that view has been created; it asserts when the view is not created yet.
 
 
 Create View Widget
@@ -74,6 +81,31 @@ The :cpp:any:`gui_view_get_current` function can be used to get current view poi
 Get Next View Pointer
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 The :cpp:any:`gui_view_get_next` function can be used to get next view pointer during switching.
+
+
+Update Snapshot
+~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_update_snapshot_async` function updates the snapshot of a view asynchronously. The current view whose ``use_snapshot`` is enabled in its descriptor also refreshes its snapshot at a fixed interval.
+
+
+Enable Precache Snapshot
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_enable_precache_snapshot` function enables snapshot pre-caching, which is ``true`` by default, and has to be called before :cpp:any:`gui_view_create`. With it enabled, a switch-out also builds the snapshots of the neighbouring views that were registered with :cpp:any:`gui_view_switch_on_event` and have ``use_snapshot`` enabled, so the switch does not have to wait for a draw, at the price of holding the snapshot buffers of several views at once.
+
+
+Clear All Snapshots
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_clear_all_snapshot_data` function frees the snapshot buffers of every view with ``use_snapshot`` enabled, which can be used to reclaim RAM when memory is tight.
+
+
+Set Background Color
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_set_bg_color` function sets the background color of a view, black by default. It takes effect immediately when the view is the current one.
+
+
+Enable Trigger Move Region
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_enable_trigger_move_region` function enables the trigger move region, ``false`` by default. It is global and only affects the ``GUI_EVENT_TOUCH_MOVE_*`` events: once enabled, only a swipe starting within 20% of the screen edge switches the view, so swiping in the middle of the screen no longer switches it by accident.
 
 
 Entrance Animation
@@ -122,6 +154,11 @@ The available styles are listed below:
 Use the four direction styles to push in the whole page, rise and pop to emphasize the units one by one, cascade and fromCenter for a wave, and spin for a single element that has to stand out.
 
 
+Reset the Style of a Group
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The :cpp:any:`gui_view_entrance_group_reset_style` function drops the style override of one group so that it follows the page again. Setting the group to the page style is not the same: that freezes the style the page has at that moment, while resetting makes the group follow the later :cpp:any:`gui_view_entrance_set_style` calls.
+
+
 Set the Tunables
 ~~~~~~~~~~~~~~~~~~
 The :cpp:any:`gui_view_entrance_set_options` function replaces the tunables of an entrance, including the duration of one unit, the stagger, the fade and the bounce. The structure is defined as follows:
@@ -140,6 +177,8 @@ The struct is always written as a whole: a field left at 0 is the value 0, not a
 ``bounce`` is how far a unit goes past its final pose before it settles, 0 ~ 100: 0 lands without any rebound, 100 plays the full amount of the style, in between scales it. The amount belongs to the style: a short travel still rebounds by pixels and a card pops on its own size, and the landing takes less of the duration as the bounce grows so the run always ends on the final pose. It also derives the start tilt of the four direction styles, fromCenter and pop; 0 drops both the rebound and the tilt. ``fade`` at 0 makes the units only move.
 
 ``auto_replay`` is read when the view is shown and takes effect immediately, every other field applies from the next run.
+
+The :cpp:any:`gui_view_entrance_get_options` function reads the set currently in use, so when only one or two fields have to change, read it back and write the whole struct instead of zeroing the other fields.
 
 
 Playback Control

@@ -30,10 +30,17 @@
    :start-after: /* gui_view_descriptor start*/
    :end-before: /* gui_view_descriptor end*/
 
+其中 ``keep`` 为 ``true`` 时视图切出后常驻内存，不随切出销毁，并在注册时就预先创建；``use_snapshot`` 为 ``true`` 时切换进出使用缓存的快照渲染，需要额外的 RAM 保存快照缓冲区；``snapshot_data`` 指向保存快照缓冲区指针的指针，用法与 ``pView`` 相同。
+
 
 获得视图控件描述子
 ~~~~~~~~~~~~~~~~~~
 使用 :cpp:any:`gui_view_descriptor_get` 函数通过传入字符串获取对应 ``name`` 的视图控件描述子。
+
+
+通过名称获取视图控件
+~~~~~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_get` 函数通过传入字符串获取对应 ``name`` 的视图控件指针。该函数返回的是描述子中 ``pView`` 指向的视图，因此仅在该视图已经创建后有效，视图尚未创建时会触发断言。
 
 
 创建视图控件
@@ -75,6 +82,31 @@
 获取切换过程中新创建视图控件指针
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 使用 :cpp:any:`gui_view_get_next` 函数可以获取切换过程中新创建视图控件指针。
+
+
+更新视图快照
+~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_update_snapshot_async` 函数异步更新视图快照，描述子中 ``use_snapshot`` 为使能状态的当前视图也会按固定间隔自动更新快照。
+
+
+使能快照预缓存
+~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_enable_precache_snapshot` 函数使能快照预缓存，默认为 ``true``，需要在 :cpp:any:`gui_view_create` 之前调用。使能后当前视图切出时会预先为通过 :cpp:any:`gui_view_switch_on_event` 注册且使能了 ``use_snapshot`` 的相邻视图生成快照，切换时无需等待绘制，代价是同时占用多个视图的快照缓冲区。
+
+
+清除所有视图快照
+~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_clear_all_snapshot_data` 函数释放所有使能了 ``use_snapshot`` 的视图的快照缓冲区，可用于内存紧张时回收 RAM。
+
+
+设置视图背景颜色
+~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_set_bg_color` 函数设置视图背景颜色，默认为黑色。设置的视图是当前视图时立即生效。
+
+
+使能移动触发区域
+~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_enable_trigger_move_region` 函数使能移动触发区域，默认为 ``false``，全局生效且只影响 ``GUI_EVENT_TOUCH_MOVE_*`` 事件。使能后只有在屏幕边缘 20% 的宽高范围内开始的滑动才会触发视图切换，在屏幕中间滑动时不再误触发。
 
 
 进场动画
@@ -123,6 +155,11 @@
 整页推出用四个方向风格，逐块强调用 rise 和 pop，需要波次感用 cascade 和 fromCenter，spin 适合单独一个醒目元素。
 
 
+重置组的运动风格
+~~~~~~~~~~~~~~~~~~
+使用 :cpp:any:`gui_view_entrance_group_reset_style` 函数取消单个组的风格覆盖，使其重新跟随整页风格。与把组设置为当前整页风格不同，后者会把组固化在当时的风格上，前者会跟随之后 :cpp:any:`gui_view_entrance_set_style` 的修改。
+
+
 设置动效参数
 ~~~~~~~~~~~~~~
 使用 :cpp:any:`gui_view_entrance_set_options` 函数修改进场动画的参数，包括单元时长、间隔、淡入和回弹等，参数结构体定义如下：
@@ -141,6 +178,8 @@
 ``bounce`` 是单元越过落位状态再回收的幅度，0 ~ 100：0 不回弹，100 播放该风格的完整幅度，中间值按比例缩放。幅度由风格自身决定，位移很短时仍按像素回弹，卡片则按自身尺寸弹出；bounce 越大，落位占用的时长越短，回弹占用余下的时长，所以整段动画总是停在最终位置。它同时决定四个方向风格、fromCenter 和 pop 的起始倾斜角度，0 关闭回弹和倾斜。``fade`` 为 0 时只移动不淡入。
 
 ``auto_replay`` 在视图显示时读取并立即生效，其余字段从下一次播放开始生效。
+
+使用 :cpp:any:`gui_view_entrance_get_options` 函数可以读回当前使用的参数，只修改一两个字段时先读回再整体写回，避免把其余字段写成 0。
 
 
 控制播放
