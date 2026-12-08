@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include "pixel.h"
+#include "blenders_generic.h"
 
 /* MVE (Helium) intrinsics live in arm_mve.h on Cortex-M55/M85 with mve.fp.
  * __ARM_FEATURE_MVE: 0/undef = none, 1 = integer, 2 = integer + float. */
@@ -144,16 +145,30 @@ inline void blender_linear_gradient<PixelT>::operator()(pixel *pixels, int x, in
 }
 
 #if defined(__ARM_FEATURE_MVE) && (__ARM_FEATURE_MVE >= 2)
-/* ============================================================================
- * MVE-optimized inner loop, specialised for pixel16_bgr565.
- * Free function so we don't need to specialise a template method (which would
- * have to happen before the primary template gets instantiated).
- *
- *   - 4 pixels per iteration; lane k handles (x_base+k, y).
- *   - The float factor maths is vectorised: 4 fmul + 1 fmla per 4 pixels.
- *   - The 565 pack/unpack stays scalar so we get bit-exact match with the
- *     scalar fallback (verified by an XOR checksum of FB writes).
- *========================================================================== */
+/* Clamped gradient factor for 4 pixels at x. Keep the operation sequence (fused
+ * y_term + (x - sx) * dx, then * inv, then minnm/maxnm): the output is only
+ * bit-exact with the earlier kernel and the scalar path while the float
+ * rounding steps stay the same. */
+static inline float32x4_t lg_mve_factor(float32x4_t x, float sx, float dx, float y_term,
+                                        float inv)
+{
+    const float32x4_t dot = vfmaq_n_f32(vdupq_n_f32(y_term), vsubq_n_f32(x, sx), dx);
+    const float32x4_t f = vmulq_n_f32(dot, inv);
+    return vmaxnmq_f32(vminnmq_f32(f, vdupq_n_f32(1.0f)), vdupq_n_f32(0.0f));
+}
+
+/* sc + d * f per lane (fused), truncated, even/odd halves interleaved to u16x8. */
+static inline uint16x8_t lg_mve_channel(float32x4_t f_even, float32x4_t f_odd, float sc,
+                                        float d)
+{
+    const float32x4_t v_sc = vdupq_n_f32(sc);
+    const uint32x4_t ev = vreinterpretq_u32_s32(vcvtq_s32_f32(vfmaq_n_f32(v_sc, f_even, d)));
+    const uint32x4_t od = vreinterpretq_u32_s32(vcvtq_s32_f32(vfmaq_n_f32(v_sc, f_odd, d)));
+    return vmovntq_u32(vmovnbq_u32(vdupq_n_u16(0), ev), od);
+}
+
+/* Linear gradient over BGR565 with covers, 8 pixels per iteration: the float
+ * factor runs as two f32x4 halves (even / odd pixels), the blend as u16x8. */
 static inline void blender_lg_mve_bgr565(
     const blender_linear_gradient<pixel16_bgr565> &g,
     pixel16_bgr565 *pixels, int x_base, int y, count_t n,
@@ -175,158 +190,45 @@ static inline void blender_lg_mve_bgr565(
         return;
     }
 
-    /* Splat invariants */
-    const float32x4_t v_inv  = vdupq_n_f32(g.inv_());
-    const float32x4_t v_dy   = vdupq_n_f32(g.dy_());
-    const float32x4_t v_sx   = vdupq_n_f32(g.sx_());
-    const float32x4_t v_zero = vdupq_n_f32(0.0f);
-    const float32x4_t v_one  = vdupq_n_f32(1.0f);
-
-    /* (y - sy) * dy is loop-invariant within one scanline */
-    const float32x4_t v_y_term = vmulq_n_f32(v_dy, (float)y - g.sy_());
-
-    /* Endpoint colours; precompute deltas as floats */
-    pixel32_rgba sc = g.sc_();
-    pixel32_rgba ec = g.ec_();
-    const float32x4_t v_sc_r = vdupq_n_f32((float)sc.r);
-    const float32x4_t v_sc_g = vdupq_n_f32((float)sc.g);
-    const float32x4_t v_sc_b = vdupq_n_f32((float)sc.b);
-    const float32x4_t v_sc_a = vdupq_n_f32((float)sc.a);
-    const float32x4_t v_dr   = vdupq_n_f32((float)((int)ec.r - (int)sc.r));
-    const float32x4_t v_dg   = vdupq_n_f32((float)((int)ec.g - (int)sc.g));
-    const float32x4_t v_db   = vdupq_n_f32((float)((int)ec.b - (int)sc.b));
-    const float32x4_t v_da   = vdupq_n_f32((float)((int)ec.a - (int)sc.a));
-
-    /* Fast-path invariant: if both endpoints are fully opaque (very common
-     * -- nvgRGB(...) yields a==255), then src alpha is constant 255 for all
-     * lanes, so v_a := v_cov and we skip the alpha channel's fmul entirely.
-     * Combined with the "all lanes hi-alpha" per-vector fast path below, this
-     * eliminates a huge chunk of the mid-alpha mix work in solid gradient fills. */
+    const float inv = g.inv_(), dx = g.dx_(), sx = g.sx_();
+    const float y_term = g.dy_() * ((float)y - g.sy_());
+    const pixel32_rgba sc = g.sc_(), ec = g.ec_();
+    const float dr = (float)((int)ec.r - (int)sc.r), dg = (float)((int)ec.g - (int)sc.g);
+    const float db = (float)((int)ec.b - (int)sc.b), da = (float)((int)ec.a - (int)sc.a);
     const bool alpha_const_ff = (sc.a == 0xFF && ec.a == 0xFF);
-
-    /* {0,1,2,3} lane offset */
-    const int32_t lane_init[4] = {0, 1, 2, 3};
-    const float32x4_t v_lane = vcvtq_f32_s32(vld1q_s32(lane_init));
-
+    const int32_t lane_init[4] = {0, 2, 4, 6};
+    const float32x4_t lane_even = vcvtq_f32_s32(vld1q_s32(lane_init));
+    uint16_t *p16 = reinterpret_cast<uint16_t *>(pixels);
     float x_cur = (float)x_base;
 
-    while (n > 0)
+    for (int left = (int)n; left > 0; left -= 8, p16 += 8, covers += 8, x_cur += 8.0f)
     {
-        int lanes = (n < 4) ? (int)n : 4;
-        mve_pred16_t pg = vctp32q((uint32_t)n);
+        const mve_pred16_t pg = vctp16q((uint32_t)left);
+        const uint16x8_t cov = vldrbq_z_u16(covers, pg);
+        const float32x4_t f_even = lg_mve_factor(vaddq_n_f32(lane_even, x_cur), sx, dx, y_term,
+                                                 inv);
+        const float32x4_t f_odd = lg_mve_factor(vaddq_n_f32(lane_even, x_cur + 1.0f), sx, dx,
+                                                y_term, inv);
+        uint16x8_t a;
 
-        float32x4_t v_x   = vaddq_f32(vdupq_n_f32(x_cur), v_lane);
-        float32x4_t v_xa  = vsubq_f32(v_x, v_sx);
-        float32x4_t v_dot = vfmaq_f32(v_y_term, v_xa, vdupq_n_f32(g.dx_()));
-        float32x4_t v_f   = vmulq_f32(v_dot, v_inv);
-
-        /* clamp to [0,1] using IEEE-quiet min/max */
-        v_f = vminnmq_f32(v_f, v_one);
-        v_f = vmaxnmq_f32(v_f, v_zero);
-
-        /* Interp channels (float) and convert to u32 lanes */
-        float32x4_t v_pr  = vfmaq_f32(v_sc_r, v_dr, v_f);
-        float32x4_t v_pg_ = vfmaq_f32(v_sc_g, v_dg, v_f);
-        float32x4_t v_pb  = vfmaq_f32(v_sc_b, v_db, v_f);
-
-        /* As u32 lanes (we know each is 0..255) */
-        uint32x4_t v_sr = vreinterpretq_u32_s32(vcvtq_s32_f32(v_pr));
-        uint32x4_t v_sg = vreinterpretq_u32_s32(vcvtq_s32_f32(v_pg_));
-        uint32x4_t v_sb = vreinterpretq_u32_s32(vcvtq_s32_f32(v_pb));
-
-        /* a_eff = (cover * src.a) >> 8 per lane. When src.a is constant 0xFF
-         * for both endpoints, skip the alpha channel's fmul + f2i entirely
-         * (v_sa would be splat-255 anyway). Keeps the (cover*255)>>8 step to
-         * stay bit-exact vs the scalar path -- cover=255 yields 254, not 255. */
-        uint32x4_t v_cov = vldrbq_z_u32(covers, pg);          /* u8->u32 widen */
-        uint32x4_t v_a;
         if (alpha_const_ff)
         {
-            v_a = vshrq_n_u32(vmulq_n_u32(v_cov, 0xFFu), 8);
+            a = vshrq_n_u16(vmulq_n_u16(cov, 0xFF), 8);   /* cover 255 gives 254, as in scalar */
         }
         else
         {
-            float32x4_t v_pa = vfmaq_f32(v_sc_a, v_da, v_f);
-            uint32x4_t  v_sa = vreinterpretq_u32_s32(vcvtq_s32_f32(v_pa));
-            v_a = vshrq_n_u32(vmulq_u32(v_cov, v_sa), 8);
+            a = vshrq_n_u16(vmulq_u16(cov, lg_mve_channel(f_even, f_odd, (float)sc.a, da)), 8);
         }
-
-        /* alpha-class predicates (combine with tail pg) */
-        mve_pred16_t p_hi  = vcmpcsq_m_n_u32(v_a, 0xf5, pg);                  /* a >= 0xf5 */
-
-        /* Fast path: all active lanes hi-alpha -> pack src channels directly
-         * and skip the destination load, unpack, mix and repack. */
-        if (p_hi == pg)
+        if (vcmpcsq_m_n_u16(a, 0x02, pg) == 0)
         {
-            uint32x4_t v_sr5 = vshrq_n_u32(v_sr, 3);
-            uint32x4_t v_sg6 = vshrq_n_u32(v_sg, 2);
-            uint32x4_t v_sb5 = vshrq_n_u32(v_sb, 3);
-            uint32x4_t v_out = vorrq_u32(
-                                   vorrq_u32(vshlq_n_u32(v_sr5, 11),
-                                             vshlq_n_u32(v_sg6, 5)),
-                                   v_sb5);
-            vstrhq_p_u32((uint16_t *)pixels, v_out, pg);
-
-            pixels += lanes;
-            covers += lanes;
-            x_cur  += (float)lanes;
-            n      -= lanes;
-            continue;
+            continue;   /* every lane a <= 1: nothing to write */
         }
-
-        mve_pred16_t p_mid = vcmpcsq_m_n_u32(v_a, 0x02, pg);                  /* a >= 0x02 */
-        mve_pred16_t p_mid_only = p_mid & (mve_pred16_t)(~p_hi);
-
-        /* Load 4 destination BGR565 lanes (each lane holds one u16 in low 16 bits) */
-        uint32x4_t v_px = vldrhq_z_u32((uint16_t *)pixels, pg);
-
-        /* Unpack BGR565 lanes -> t_b/g/r per u32 lane (5/6/5 bits) */
-        uint32x4_t v_tb = vandq_u32(v_px, vdupq_n_u32(0x1F));
-        uint32x4_t v_tg = vandq_u32(vshrq_n_u32(v_px, 5), vdupq_n_u32(0x3F));
-        uint32x4_t v_tr = vshrq_n_u32(v_px, 11);              /* upper bits already cleared by u16 load */
-
-        /* High-alpha: t = (sr>>3, sg>>2, sb>>3) */
-        uint32x4_t v_sr5 = vshrq_n_u32(v_sr, 3);
-        uint32x4_t v_sg6 = vshrq_n_u32(v_sg, 2);
-        uint32x4_t v_sb5 = vshrq_n_u32(v_sb, 3);
-        v_tr = vpselq_u32(v_sr5, v_tr, p_hi);
-        v_tg = vpselq_u32(v_sg6, v_tg, p_hi);
-        v_tb = vpselq_u32(v_sb5, v_tb, p_hi);
-
-        /* Mid-alpha: t.r = (sr*a + (tr<<3)*ma) >> 11   etc */
-        uint32x4_t v_ma = vsubq_u32(vdupq_n_u32(0xFF), v_a);
-
-        uint32x4_t v_rmix = vshrq_n_u32(
-                                vaddq_u32(vmulq_u32(v_sr, v_a),
-                                          vmulq_u32(vshlq_n_u32(v_tr, 3), v_ma)),
-                                11);
-        v_tr = vpselq_u32(v_rmix, v_tr, p_mid_only);
-
-        uint32x4_t v_gmix = vshrq_n_u32(
-                                vaddq_u32(vmulq_u32(v_sg, v_a),
-                                          vmulq_u32(vshlq_n_u32(v_tg, 2), v_ma)),
-                                10);
-        v_tg = vpselq_u32(v_gmix, v_tg, p_mid_only);
-
-        uint32x4_t v_bmix = vshrq_n_u32(
-                                vaddq_u32(vmulq_u32(v_sb, v_a),
-                                          vmulq_u32(vshlq_n_u32(v_tb, 3), v_ma)),
-                                11);
-        v_tb = vpselq_u32(v_bmix, v_tb, p_mid_only);
-
-        /* Pack back to BGR565 in low 16 bits of each u32 lane */
-        uint32x4_t v_out = vorrq_u32(
-                               vorrq_u32(vshlq_n_u32(v_tr, 11),
-                                         vshlq_n_u32(v_tg, 5)),
-                               v_tb);
-
-        /* Predicated narrowing store: u32 -> u16 with tail predicate */
-        vstrhq_p_u32((uint16_t *)pixels, v_out, pg);
-
-        pixels += lanes;
-        covers += lanes;
-        x_cur  += (float)lanes;
-        n      -= lanes;
+        const uint16x8_t sr = lg_mve_channel(f_even, f_odd, (float)sc.r, dr);
+        const uint16x8_t sg = lg_mve_channel(f_even, f_odd, (float)sc.g, dg);
+        const uint16x8_t sb = lg_mve_channel(f_even, f_odd, (float)sc.b, db);
+        const uint16x8_t px = vldrhq_z_u16(p16, pg);
+        const uint16x8_t hi = mve_bgr565_pack_src(sr, sg, sb);
+        vstrhq_p_u16(p16, mve_blend_bgr565(px, sr, sg, sb, hi, a, pg), pg);
     }
 }
 
