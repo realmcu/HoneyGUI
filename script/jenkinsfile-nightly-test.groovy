@@ -485,7 +485,8 @@ timestamps{
         }
 
         withCredentials([[$class: 'UsernamePasswordMultiBinding', credentialsId: 'RS_FTP_ACCOUNT', usernameVariable: 'RS_USER', passwordVariable: 'RS_PWD'],
-                         [$class: 'UsernamePasswordMultiBinding', credentialsId: 'RT_FTP_ACCOUNT', usernameVariable: 'RT_USER', passwordVariable: 'RT_PWD']]){
+                         [$class: 'UsernamePasswordMultiBinding', credentialsId: 'RT_FTP_ACCOUNT', usernameVariable: 'RT_USER', passwordVariable: 'RT_PWD'],
+                         [$class: 'UsernamePasswordMultiBinding', credentialsId: 'JIRA_ACCOUNT', usernameVariable: 'JIRA_USER', passwordVariable: 'JIRA_PWD']]){
             do_test()
         }
     }
