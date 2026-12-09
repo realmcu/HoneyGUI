@@ -3,6 +3,7 @@ data:
 
   win32 simulation:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -20,6 +21,7 @@ data:
 
   Keil simulation:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list: []
     file_list:
@@ -29,6 +31,7 @@ data:
 
   scons-tool:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -46,6 +49,7 @@ data:
 
   lib:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -63,6 +67,7 @@ data:
 
   3rd:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -80,6 +85,7 @@ data:
 
   realgui\app:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -97,6 +103,7 @@ data:
 
   realgui\core:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -114,6 +121,7 @@ data:
 
   realgui\dc:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -131,6 +139,7 @@ data:
 
   image sw engine:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -157,6 +166,17 @@ data:
     exclude_file_list: []
     lock_status: false
 
+  glass widget:
+    function_owner_list:
+      - astor_zhang
+    reviewer_list:
+      - astor_zhang
+      - wenjing_jiang
+    file_list:
+      - realgui/widget/gui_glass
+    exclude_file_list: []
+    lock_status: false
+
   font engine:
     function_owner_list:
       - luke_sun
@@ -169,8 +189,20 @@ data:
     exclude_file_list: []
     lock_status: false
 
+  text widget:
+    function_owner_list:
+      - luke_sun
+    reviewer_list:
+      - luke_sun
+      - wenjing_jiang
+    file_list:
+      - realgui/widget/gui_text
+    exclude_file_list: []
+    lock_status: false
+
   realgui\input:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -188,6 +220,7 @@ data:
 
   realgui\misc:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -205,6 +238,7 @@ data:
 
   realgui\server:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -239,6 +273,7 @@ data:
 
   base object:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -256,6 +291,7 @@ data:
 
   image widget:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list:
       - howie_wang
@@ -282,9 +318,91 @@ data:
     exclude_file_list: []
     lock_status: false
 
+  win widget:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+      - wenjing_jiang
+    file_list:
+      - realgui/widget/gui_win
+    exclude_file_list: []
+    lock_status: false
+
+  list widget:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+    file_list:
+      - realgui/widget/gui_list
+    exclude_file_list: []
+    lock_status: false
+
+  card list:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+    file_list:
+      - realgui/kit/gui_card_list
+    exclude_file_list: []
+    lock_status: false
+
+  menu cellular:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+    file_list:
+      - realgui/kit/gui_menu_cellular
+    exclude_file_list: []
+    lock_status: false
+
+  scribble:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+    file_list:
+      - realgui/kit/gui_scribble
+    exclude_file_list: []
+    lock_status: false
+
+  soccer:
+    function_owner_list:
+      - shel_deng
+    reviewer_list:
+      - shel_deng
+    file_list:
+      - realgui/kit/gui_soccer
+    exclude_file_list: []
+    lock_status: false
+
+  particle widget:
+    function_owner_list:
+      - luke_sun
+    reviewer_list:
+      - luke_sun
+    file_list:
+      - realgui/widget/gui_particle
+    exclude_file_list: []
+    lock_status: false
+
+  video widget:
+    function_owner_list:
+      - roy_xie
+    reviewer_list:
+      - roy_xie
+    file_list:
+      - realgui/widget/gui_video
+      - realgui/widget/gui_lite_video
+      - realgui/3rd/h264bsd
+    exclude_file_list: []
+    lock_status: false
+
   3d widget:
     function_owner_list:
-      - howie_wang
       - sienna_shen
     reviewer_list:
       - sienna_shen
@@ -295,6 +413,7 @@ data:
 
   scons/cmake:
     function_owner_list:
+      - wenjing_jiang
       - howie_wang
     reviewer_list: []
     file_list:
