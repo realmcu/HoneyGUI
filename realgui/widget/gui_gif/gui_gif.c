@@ -51,6 +51,23 @@ static void change_gif_to_palette(gui_gif_t *_this, gui_palette_file_t *palette)
     _this->draw_img->data = palette;
 }
 
+static uint32_t gui_gif_frame_interval_ms(gui_gif_t *_this)
+{
+    /* GCE delay is in 10 ms units; 0 means unspecified (GIF89a) and is clamped
+     * to 10 ms so the timer does not fire on every draw pass. */
+    uint32_t interval_ms = (uint32_t)_this->gif->gce.delay * 10U;
+
+    if (interval_ms == 0U)
+    {
+        interval_ms = 10U;
+    }
+    if (interval_ms < _this->min_interval_ms)
+    {
+        interval_ms = _this->min_interval_ms;
+    }
+    return interval_ms;
+}
+
 /**
  * @brief Timer callback for GIF animation frame updates
  */
@@ -73,7 +90,7 @@ static void gif_internal_timer_cb(void *param)
         gui_obj_stop_timer(obj);
         return;
     }
-    obj->timer->interval_ms = _this->gif->gce.delay * 10; // 10ms per frame
+    obj->timer->interval_ms = gui_gif_frame_interval_ms(_this);
     obj->timer->expire_time = gui_ms_get() + obj->timer->interval_ms;
     gui_fb_change();
 }
@@ -332,6 +349,7 @@ static void gui_gif_ctor(gui_gif_t            *_this,
     _this->opacity_value = 255;
     _this->blend_mode = IMG_FILTER_BLACK;
     _this->opacity_value = UINT8_MAX;
+    _this->min_interval_ms = 10U;
 
     obj->w = gui_gif_get_width(_this);
     obj->h = gui_gif_get_height(_this);
@@ -345,7 +363,7 @@ static void gui_gif_ctor(gui_gif_t            *_this,
         {
             gd_rewind(_this->gif);
         }
-        gui_obj_create_timer(obj, _this->gif->gce.delay * 10, true, gif_internal_timer_cb);
+        gui_obj_create_timer(obj, gui_gif_frame_interval_ms(_this), true, gif_internal_timer_cb);
         gui_obj_start_timer(obj);
     }
     else if (storage_type == IMG_SRC_FILESYS)
@@ -390,7 +408,7 @@ static void gui_gif_ctor(gui_gif_t            *_this,
         {
             gd_rewind(_this->gif);
         }
-        gui_obj_create_timer(obj, _this->gif->gce.delay * 10, true, gif_internal_timer_cb);
+        gui_obj_create_timer(obj, gui_gif_frame_interval_ms(_this), true, gif_internal_timer_cb);
         gui_obj_start_timer(obj);
         _this->storage_type = IMG_SRC_MEMADDR;
     }
@@ -534,6 +552,17 @@ void gui_gif_set_mode(gui_gif_t *_this, BLEND_MODE_TYPE mode)
 void gui_gif_set_quality(gui_gif_t *_this, bool high_quality)
 {
     _this->high_quality = high_quality;
+}
+
+void gui_gif_set_min_frame_interval(gui_gif_t *_this, uint16_t interval_ms)
+{
+    _this->min_interval_ms = interval_ms;
+
+    /* Take effect on the current frame too, not just the next decoded one. */
+    if (GET_BASE(_this)->timer != NULL && _this->gif != NULL)
+    {
+        GET_BASE(_this)->timer->interval_ms = gui_gif_frame_interval_ms(_this);
+    }
 }
 
 uint16_t gui_gif_get_width(gui_gif_t *_this)

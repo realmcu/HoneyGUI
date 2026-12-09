@@ -48,6 +48,7 @@ typedef struct gui_gif
     uint32_t high_quality     : 1;        /* High quality rendering flag. */
     uint32_t need_clip        : 1;        /* Clipping flag. */
     uint32_t free_on_destroy  : 1;        /* Free src_data on destroy if true. */
+    uint16_t min_interval_ms;          /* Floor between frames, 0 = honour the GIF's own delay. */
     uint8_t checksum;                  /* Checksum for change detection. */
 } gui_gif_t;
 
@@ -174,6 +175,16 @@ void gui_gif_set_mode(gui_gif_t *_this, BLEND_MODE_TYPE mode);
  * @param high_quality True for high quality rendering, false otherwise.
  */
 void gui_gif_set_quality(gui_gif_t *_this, bool high_quality);
+
+/**
+ * @brief Set the floor between GIF frames, so a heavy GIF decodes slower than
+ *        the delay its author wrote instead of starving the draw loop.
+ * @param _this GIF widget pointer.
+ * @param interval_ms Floor in milliseconds; 0 restores the GIF's own delay.
+ * @note A frame delay of 0 (unspecified, GIF89a) is always clamped to 10 ms
+ *       regardless of this setting.
+ */
+void gui_gif_set_min_frame_interval(gui_gif_t *_this, uint16_t interval_ms);
 
 /**
  * @brief Load the GIF to read its width.
