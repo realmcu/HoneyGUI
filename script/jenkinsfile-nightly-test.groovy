@@ -296,8 +296,8 @@ def do_test_build(){
             dir("${HONEYGUI_RELAVE_PATH_TO_WORKSPACE}/script"){
                 stash includes: "base/parse_json.py, \
                                  ftp/ftp_helper.py, ftp/copy_script.py, \
-                                 report/generate_test_report.py, 
-                                 report/send_mail.py, 
+                                 report/generate_test_report.py, \
+                                 report/send_mail.py, \
                                  report/__init__.py, \
                                  ", name: "Dump-Files", allowEmpty: true
             }
