@@ -450,7 +450,7 @@ nightly_trigger_type = getBuildCause(currentBuild)
 
 timestamps{
     catchError{
-        throttle(["KeilBuild"]){
+        throttle(["KeilBuild", "NightlyBuild"]){
             node("keilBuildServer"){
                 emptyFolder(Temp_Dir)
                 stage("Checkout code"){
