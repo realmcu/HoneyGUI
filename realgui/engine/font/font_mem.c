@@ -1608,7 +1608,6 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
         {
             gui_text_line_t *line_buf;
             int32_t line = 0;
-            int32_t last_space_index = 0;
             int32_t line_start_index = 0;
             int32_t align_factor = text_mode_align_x(text_mode);
             int32_t align_y = text_mode_align_y(text_mode);
@@ -1627,15 +1626,8 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
             {
                 /* V3: bearing-based multi-line layout, wrap by advance */
                 int16_t cursor_x = rect->x1;
-                int16_t last_space_cursor_x = rect->x1;
                 for (uint16_t i = 0; i < font_len; i++)
                 {
-                    if (chr[i].unicode == 0x20)
-                    {
-                        last_space_index = i;
-                        last_space_cursor_x = cursor_x;
-                    }
-
                     /* Check if advance exceeds right boundary */
                     int16_t next_cursor = cursor_x + chr[i].advance;
                     if ((next_cursor - 1) > rect->x2 && cursor_x != rect->x1)
@@ -1648,17 +1640,19 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                             chr[i].char_w = chr[i].x <= rect->x2 ?
                                             rect->x2 + 1 - chr[i].x : 0;
                             cursor_x = rect->x2 + 1;
-                            last_space_cursor_x = cursor_x - chr[i].advance - letter_spacing;
                             continue;
                         }
-                        if (wordwrap && last_space_index > line_start_index && chr[last_space_index].unicode == 0x20)
+                        int32_t brk = wordwrap ? gui_unicode_find_wrap_break(chr, line_start_index, i) : -1;
+                        if (brk >= 0)
                         {
-                            /* Line width up to the space start; exclude the wrapping
-                             * space and its trailing letter spacing */
-                            int16_t line_used = last_space_cursor_x - letter_spacing - rect->x1;
-                            line_buf[line].index = last_space_index;
+                            /* Line width up to the break character; a trailing space
+                             * and its letter spacing are excluded */
+                            bool brk_is_space = gui_unicode_is_space(chr[brk].unicode);
+                            int32_t line_used = chr[brk].x - chr[brk].bearing_x - rect->x1;
+                            line_used += brk_is_space ? -letter_spacing : chr[brk].advance;
+                            line_buf[line].index = brk;
                             line_buf[line].offset = (rect_w - line_used) / 2 * align_factor;
-                            i = last_space_index + 1;
+                            i = brk + 1;
                         }
                         else
                         {
@@ -1695,11 +1689,6 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                 /* V1: char_w stepping */
                 for (uint16_t i = 0; i < font_len; i++)
                 {
-                    if (chr[i].unicode == 0x20)
-                    {
-                        last_space_index = i;
-                    }
-
                     if (i == 0)
                     {
                         chr[i].x = rect->x1;
@@ -1718,13 +1707,19 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                                             rect->x2 + 1 - chr[i].x : 0;
                             continue;
                         }
-                        if (wordwrap && last_space_index > line_start_index && chr[last_space_index].unicode == 0x20)
+                        int32_t brk = wordwrap ? gui_unicode_find_wrap_break(chr, line_start_index, i) : -1;
+                        if (brk >= 0)
                         {
-                            i = last_space_index + 1;
-                            line_buf[line].index = i - 1;
-                            /* Exclude the wrapping space from line alignment width */
-                            line_buf[line].offset = (rect_w - chr[i - 1].x + rect->x1 + letter_spacing) / 2 *
+                            /* A wrapping space and its letter spacing are excluded
+                             * from the line alignment width */
+                            bool brk_is_space = gui_unicode_is_space(chr[brk].unicode);
+                            int32_t line_used = chr[brk].x - rect->x1 +
+                                                (brk_is_space ? 0 : chr[brk].char_w);
+                            line_buf[line].index = brk;
+                            line_buf[line].offset = (rect_w - line_used +
+                                                     (brk_is_space ? letter_spacing : 0)) / 2 *
                                                     align_factor;
+                            i = brk + 1;
                         }
                         else
                         {
@@ -1848,7 +1843,6 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
     case SCROLL_Y:
         {
             uint32_t line = 0;
-            int32_t last_space_index = 0;
             int32_t line_start_index = 0;
             active_font_len = font_len;
 
@@ -1859,11 +1853,6 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                 int16_t cursor_x = rect->x1;
                 for (uint16_t i = 0; i < font_len; i++)
                 {
-                    if (chr[i].unicode == 0x20)
-                    {
-                        last_space_index = i;
-                    }
-
                     /* Check advance for line wrap */
                     int16_t next_cursor = cursor_x + chr[i].advance;
                     if ((next_cursor - 1) > rect->x2 && cursor_x != rect->x1)
@@ -1878,9 +1867,10 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                             cursor_x = rect->x2 + 1;
                             continue;
                         }
-                        if (wordwrap && last_space_index > line_start_index && chr[last_space_index].unicode == 0x20)
+                        int32_t brk = wordwrap ? gui_unicode_find_wrap_break(chr, line_start_index, i) : -1;
+                        if (brk >= 0)
                         {
-                            i = last_space_index + 1;
+                            i = brk + 1;
                         }
                         line++;
                         line_start_index = i;
@@ -1910,10 +1900,6 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                 /* V1: char_w stepping */
                 for (uint16_t i = 0; i < font_len; i++)
                 {
-                    if (chr[i].unicode == 0x20)
-                    {
-                        last_space_index = i;
-                    }
                     if (i == 0)
                     {
                         chr[i].x = rect->x1;
@@ -1931,9 +1917,10 @@ void gui_font_mem_layout(gui_text_t *text, gui_text_rect_t *rect)
                                             rect->x2 + 1 - chr[i].x : 0;
                             continue;
                         }
-                        if (wordwrap && last_space_index > line_start_index && chr[last_space_index].unicode == 0x20)
+                        int32_t brk = wordwrap ? gui_unicode_find_wrap_break(chr, line_start_index, i) : -1;
+                        if (brk >= 0)
                         {
-                            i = last_space_index + 1;
+                            i = brk + 1;
                         }
                         line++;
                         line_start_index = i;

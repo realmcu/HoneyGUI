@@ -1158,4 +1158,92 @@ bool content_has_hebrew(TEXT_CHARSET charset_type, uint8_t *content, uint16_t le
     return has_hebrew;
 }
 
+/*============================================================================*
+ *                        Line Break Detection
+ *============================================================================*/
 
+/* UAX #14 subset: code points that may not start / end a line. */
+static const uint16_t no_line_start_cps[] =
+{
+    0x0021, 0x0029, 0x002C, 0x002E, 0x003A, 0x003B, 0x003F, 0x005D, 0x007D,
+    0x2014, 0x2019, 0x201D, 0x2026, 0x3001, 0x3002, 0x3005, 0x3009, 0x300B,
+    0x300D, 0x300F, 0x3011, 0x3015, 0x3017, 0x3099, 0x309A, 0x309B, 0x309C,
+    0x30FB, 0x30FC, 0xFF01, 0xFF05, 0xFF09, 0xFF0C, 0xFF0E, 0xFF1A, 0xFF1B,
+    0xFF1F, 0xFF3D, 0xFF5D,
+};
+
+static const uint16_t no_line_end_cps[] =
+{
+    0x0028, 0x005B, 0x007B, 0x2018, 0x201C, 0x3008, 0x300A, 0x300C, 0x300E,
+    0x3010, 0x3014, 0x3016, 0xFF04, 0xFF08, 0xFF3B, 0xFF5B, 0xFFE5,
+};
+
+static bool unicode_in_table(uint32_t unicode, const uint16_t *table, uint32_t count)
+{
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (table[i] == unicode)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool gui_unicode_is_space(uint32_t unicode)
+{
+    return unicode == 0x20 || unicode == 0x3000;
+}
+
+/* Scripts that allow a line break between any two characters. Hangul, PUA,
+ * and the Arabic/Hebrew/Latin presentation forms stay word-based. */
+static bool is_ideographic_unicode(uint32_t unicode)
+{
+    if (unicode < 0x2E80)
+    {
+        return false;
+    }
+    return unicode <= 0xA4CF                        /* CJK, kana, Yi */
+           || (unicode >= 0xF900 && unicode <= 0xFAFF)
+           || (unicode >= 0xFE30 && unicode <= 0xFE4F)
+           || (unicode >= 0xFF00 && unicode <= 0xFFEF)
+           || (unicode >= 0x1F000 && unicode <= 0x1FAFF)
+           || (unicode >= 0x20000 && unicode <= 0x3FFFF);
+}
+
+bool gui_unicode_can_break_after(const mem_char_t *chr, int32_t index)
+{
+    uint32_t prev = chr[index].unicode;
+    uint32_t next = chr[index + 1].unicode;
+
+    /* Keep newlines, joiners and spaces out of a line start */
+    if (next == 0x0A || next == 0x200D || next == 0xFE0F || next == 0xFE0E
+        || gui_unicode_is_space(next) || prev == 0x200D || prev == 0xFE0F || prev == 0xFE0E)
+    {
+        return false;
+    }
+    if (gui_unicode_is_space(prev))
+    {
+        return true;
+    }
+    if (!is_ideographic_unicode(prev) && !is_ideographic_unicode(next))
+    {
+        return false;
+    }
+    return !unicode_in_table(prev, no_line_end_cps,
+                             sizeof(no_line_end_cps) / sizeof(no_line_end_cps[0]))
+           && !unicode_in_table(next, no_line_start_cps,
+                                sizeof(no_line_start_cps) / sizeof(no_line_start_cps[0]));
+}
+
+int32_t gui_unicode_find_wrap_break(const mem_char_t *chr, int32_t start, int32_t end)
+{
+    for (int32_t index = end - 1; index >= start; index--)
+    {
+        if (gui_unicode_can_break_after(chr, index))
+        {
+            return index;
+        }
+    }
+    return -1;
+}

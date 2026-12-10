@@ -296,6 +296,33 @@ bool content_has_hebrew_unicode(uint32_t *unicode_buf, uint32_t len);
  */
 bool content_has_hebrew(TEXT_CHARSET charset_type, uint8_t *content, uint16_t len);
 
+/**
+ * @brief Whether a code point is a space that ends a line.
+ *
+ * @param unicode Unicode code point to check.
+ * @return true If the code point is an ASCII or ideographic space.
+ */
+bool gui_unicode_is_space(uint32_t unicode);
+
+/**
+ * @brief Whether a line may end after chr[index].
+ *
+ * @param chr Character array; chr[index + 1] must exist.
+ * @param index Index of the candidate line-end character.
+ * @return true If the line may break after chr[index].
+ */
+bool gui_unicode_can_break_after(const mem_char_t *chr, int32_t index);
+
+/**
+ * @brief Find the last index in [start, end - 1] where the line may end.
+ *
+ * @param chr Character array.
+ * @param start First index of the current line.
+ * @param end Index of the overflowing character (exclusive).
+ * @return Index where the line may end, or -1 if only a hard break is possible.
+ */
+int32_t gui_unicode_find_wrap_break(const mem_char_t *chr, int32_t start, int32_t end);
+
 #ifdef __cplusplus
 }
 #endif
