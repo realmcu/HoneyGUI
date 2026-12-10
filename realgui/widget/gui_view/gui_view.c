@@ -445,6 +445,8 @@ static void gui_view_prepare(gui_obj_t *obj)
         if (!g_SurpressEvent)
         {
             gui_obj_enable_event(obj, GUI_EVENT_TOUCH_CLICKED, "touch");
+            gui_obj_enable_event(obj, GUI_EVENT_TOUCH_DOUBLE_CLICKED, "touch");
+            gui_obj_enable_event(obj, GUI_EVENT_TOUCH_TRIPLE_CLICKED, "touch");
             gui_obj_enable_event(obj, GUI_EVENT_TOUCH_LONG, "touch");
             gui_obj_enable_event(obj, GUI_EVENT_TOUCH_MOVE_LEFT, "touch");
             gui_obj_enable_event(obj, GUI_EVENT_TOUCH_MOVE_RIGHT, "touch");
