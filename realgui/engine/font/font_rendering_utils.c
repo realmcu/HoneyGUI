@@ -29,11 +29,12 @@ static uint8_t alpha_premul_4bpp[16];
  *                            Macros
  *============================================================================*/
 /* User-configurable options (can be placed in header or compile options) */
-#define CONFIG_USE_MVE     1  // [Config] Enable MVE acceleration
 #define CONFIG_USE_TURBO   1  // [Config] Enable Turbo mode
 
-/* Final rendering mode decision */
-#if CONFIG_USE_MVE && defined(__ARM_FEATURE_MVE)
+/* Final rendering mode decision: only the compiler knows whether the target
+ * has Helium. Every kernel below uses the integer intrinsics, so the integer
+ * subset (__ARM_FEATURE_MVE == 1) is enough. */
+#if defined(__ARM_FEATURE_MVE)
 #include "arm_mve.h"
 #define FONT_RENDERING_MVE   1
 #else

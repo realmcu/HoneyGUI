@@ -55,9 +55,7 @@ typedef struct
  *============================================================================*/
 
 /*MVE*/
-#define GUI_ENABLE_MVE      1
 #ifdef __ARM_FEATURE_MVE
-#if GUI_ENABLE_MVE
 #define FONT_TTF_USE_MVE
 /* Bit 0 of __ARM_FEATURE_MVE marks the integer MVE subset, bit 1 the floating
  * point one. Targets built with +mve instead of +mve.fp only provide the
@@ -66,7 +64,6 @@ typedef struct
 #define FONT_TTF_USE_MVE_FP
 #endif
 #include "arm_mve.h"
-#endif
 #endif
 
 /* Copy packed winding data from flash to RAM before transformation.

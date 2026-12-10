@@ -10,13 +10,11 @@
 #include <stdlib.h>
 #include "l3_common.h"
 
-#define GUI_ENABLE_MVE      0
-
-#if defined(__ARM_FEATURE_MVE) && defined (__ARMCC_VERSION) && (__ARMCC_VERSION >= 6010050)
-#if GUI_ENABLE_MVE
-#define GUI_3D_USE_MVE
-#include <arm_mve.h>
-#endif
+/* MVE FLOAT subset only: float32x4_t and the f32 intrinsics do not exist on
+ * +mve-only targets, where __ARM_FEATURE_MVE is 1 instead of 2. */
+#if defined(__ARM_FEATURE_MVE) && (__ARM_FEATURE_MVE & 2)
+#define L3_USE_MVE
+#include "arm_mve.h"
 #endif
 
 
@@ -431,7 +429,7 @@ __attribute__((noinline)) bool l3_4x4_matrix_mul(l3_4x4_matrix_t *input_left,
                                                  l3_4x4_matrix_t *input_right,
                                                  l3_4x4_matrix_t *output)
 {
-#ifdef GUI_3D_USE_MVE
+#ifdef L3_USE_MVE
     float *a = (float *)input_left->u.m;
     float *b = (float *)input_right->u.m;
     float *c = (float *)output->u.m;
@@ -528,7 +526,7 @@ __attribute__((noinline)) bool l3_4x4_matrix_mul(l3_4x4_matrix_t *input_left,
 
 l3_4d_point_t l3_4x4_matrix_mul_4d_point(l3_4x4_matrix_t *mat, l3_4d_point_t p)
 {
-#ifdef GUI_3D_USE_MVE
+#ifdef L3_USE_MVE
     l3_4d_point_t point;
     uint32x4_t col_offsets = {0, 16, 32, 48};
 
