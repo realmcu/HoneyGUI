@@ -180,7 +180,11 @@ for l, p in en_cn_build:
     if os.path.exists(latex_out_path):
       shutil.rmtree(latex_out_path)
     os.makedirs(latex_out_path)
-    cmd("pipenv run sphinx-build -b latex . {}".format(latex_out_path))
+    latex_cmd = "pipenv run sphinx-build -b latex"
+    if version:
+      latex_cmd += f" -D release={version}"
+    latex_cmd += " . {}".format(latex_out_path)
+    cmd(latex_cmd)
 
     # Generate PDF
     cmd("cd {} && latexmk -xelatex 'HoneyGUI.tex'".format(latex_out_path))
@@ -218,6 +222,8 @@ for l, p in en_cn_build:
   cmd_line += l
   print("ep:", ep)
   cmd_line += " -D exclude_patterns=" + f'"{ep}"'
+  if version:
+    cmd_line += f" -D release={version}"
   print(cmd_line)
   cmd(cmd_line)
 

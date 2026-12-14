@@ -62,6 +62,7 @@ html_context = {
 
 project = 'HoneyGUI'
 author = 'HoneyGUI'
+# Fallback when Release_Version is unset. build.py overrides this with -D release.
 release = 'v0.0.0.1'
 
 ai_ask_split_exclude_patterns = [
