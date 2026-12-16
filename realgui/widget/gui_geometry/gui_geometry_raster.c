@@ -8,6 +8,7 @@
  *                             Header Files
  *============================================================================*/
 #include <math.h>
+#include <float.h>
 #include <stddef.h>
 #include <string.h>
 #include "gui_geometry_raster.h"
@@ -294,12 +295,12 @@ static bool raster_row_measure(const raster_bands_t *bands, uint16_t width,
     bool all_inner = true;
     float union_lo = 0.0f;
     float union_hi = 0.0f;
-    float full_lo = -INFINITY;
-    float full_hi = INFINITY;
+    float full_lo = -FLT_MAX;
+    float full_hi = FLT_MAX;
     float inter_lo = 0.0f;
     float inter_hi = 0.0f;
-    float gap_lo = INFINITY;
-    float gap_hi = -INFINITY;
+    float gap_lo = FLT_MAX;
+    float gap_hi = -FLT_MAX;
 
     for (uint32_t k = 0u; k < GUI_GEOMETRY_RASTER_SAMPLES; k++)
     {
@@ -398,8 +399,8 @@ static bool raster_row_measure(const raster_bands_t *bands, uint16_t width,
     rs->fast_ok = all_outer;
     rs->full_lo = full_lo;
     rs->full_hi = full_hi;
-    rs->gap_lo = have_inner ? gap_lo : INFINITY;
-    rs->gap_hi = have_inner ? gap_hi : -INFINITY;
+    rs->gap_lo = have_inner ? gap_lo : FLT_MAX;
+    rs->gap_hi = have_inner ? gap_hi : -FLT_MAX;
 
     rs->zone_count = 0u;
 
