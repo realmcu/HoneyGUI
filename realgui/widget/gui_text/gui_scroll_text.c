@@ -338,8 +338,9 @@ static void gui_scroll_text_prepare(gui_obj_t *obj)
     text->loop_shift_y = 0;
 
     /* Leading/trailing padding is travel beyond the content, so it decides
-     * whether short text still scrolls. Loop mode uses the seam gap instead. */
-    int32_t scroll_pad = text->loop ? (int32_t)text->loop_gap
+     * whether short text still scrolls. The loop seam gap only separates the
+     * repeated copies, so it must not start scrolling text that fits. */
+    int32_t scroll_pad = text->loop ? 0
                          : (int32_t)text->start_value + (int32_t)text->end_value;
 
     if (is_scroll_x)
