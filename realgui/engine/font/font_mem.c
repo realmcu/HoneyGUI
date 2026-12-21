@@ -204,6 +204,7 @@ static int load_dot_crop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *nod
         *line_byte = (chr->char_w * render_mode + 8 - 1) / 8;
         chr->w = *line_byte * 8 / render_mode;
         chr->dot_addr = cached + hdr_size;
+        chr->dot_owned = 0;
         return 0;
     }
 
@@ -228,6 +229,7 @@ static int load_dot_crop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *nod
     if (dot_size == 0)
     {
         chr->dot_addr = NULL;
+        chr->dot_owned = 0;
         return 0;
     }
     uint8_t *dot_buf = gui_malloc(dot_size);
@@ -255,10 +257,12 @@ static int load_dot_crop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *nod
     {
         gui_free(dot_buf);
         chr->dot_addr = pool_ptr + hdr_size;
+        chr->dot_owned = 0;
     }
     else
     {
         chr->dot_addr = dot_buf;
+        chr->dot_owned = 1;
     }
     return 0;
 }
@@ -288,6 +292,7 @@ static int load_dot_nocrop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *n
         chr->char_w = (int16_t)cached[0];
         chr->char_h = (int16_t)cached[1];
         chr->dot_addr = cached + hdr_size;
+        chr->dot_owned = 0;
         return 0;
     }
 
@@ -308,6 +313,7 @@ static int load_dot_nocrop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *n
     if (dot_size == 0)
     {
         chr->dot_addr = NULL;
+        chr->dot_owned = 0;
         return 0;
     }
     uint8_t *dot_buf = gui_malloc(dot_size);
@@ -334,10 +340,12 @@ static int load_dot_nocrop(mem_char_t *chr, uint8_t *font_path, FONT_LIB_NODE *n
     {
         gui_free(dot_buf);
         chr->dot_addr = pool_ptr + hdr_size;
+        chr->dot_owned = 0;
     }
     else
     {
         chr->dot_addr = dot_buf;
+        chr->dot_owned = 1;
     }
     return 0;
 }
@@ -380,6 +388,7 @@ static int gui_font_bmp_load_glyph(mem_char_t *chr, uint8_t *font_path, FONT_LIB
         *line_byte = (chr->char_w * render_mode + 8 - 1) / 8;
         chr->w = *line_byte * 8 / render_mode;
         chr->dot_addr = cached + hdr_size;
+        chr->dot_owned = 0;
         return 0;
     }
 
@@ -407,6 +416,7 @@ static int gui_font_bmp_load_glyph(mem_char_t *chr, uint8_t *font_path, FONT_LIB
     if (dot_size == 0)
     {
         chr->dot_addr = NULL;
+        chr->dot_owned = 0;
         return 0;
     }
 
@@ -435,10 +445,12 @@ static int gui_font_bmp_load_glyph(mem_char_t *chr, uint8_t *font_path, FONT_LIB
     {
         gui_free(dot_buf);
         chr->dot_addr = pool_ptr + hdr_size;
+        chr->dot_owned = 0;
     }
     else
     {
         chr->dot_addr = dot_buf;
+        chr->dot_owned = 1;
     }
     return 0;
 }
@@ -468,6 +480,7 @@ static bool load_emoji_resource(mem_char_t *chr, gui_text_t *text, int16_t basel
     }
 
     chr->dot_addr = addr;
+    chr->dot_owned = 0;
     chr->char_w = text->font_height;
     chr->char_h = text->font_height;
     chr->is_emoji = 1;
@@ -548,6 +561,8 @@ static int font_bmp_lookup_char(uint8_t *font_file, FONT_LIB_NODE *node,
     {
         return -1;
     }
+
+    out_chr->dot_owned = 0;
 
     uint8_t render_mode = font->render_mode ? font->render_mode : 1;
     uintptr_t table_offset = (uintptr_t)((uint8_t *)font + font->head_length);
@@ -920,6 +935,8 @@ void gui_font_get_dot_info(gui_text_t *text)
             for (uni_i = 0; uni_i < unicode_len; uni_i++)
             {
                 chr[chr_i].unicode = unicode_buf[uni_i];
+                chr[chr_i].dot_addr = NULL;
+                chr[chr_i].dot_owned = 0;
                 chr[chr_i].w = 0;
                 chr[chr_i].h = chr_h;
                 uint32_t offset = 0;
@@ -989,12 +1006,14 @@ void gui_font_get_dot_info(gui_text_t *text)
                             line_byte = (chr[chr_i].char_w * render_mode + 8 - 1) / 8;
                             chr[chr_i].w = line_byte * 8 / render_mode;
                             chr[chr_i].dot_addr = (uint8_t *)text->path + offset + sizeof(GUI_BMP_GLYPH_HEAD_V2);
+                            chr[chr_i].dot_owned = 0;
                         }
                         else
 #endif /* ENABLE_FONT_V3_TYPO */
                         {
                             /* @deprecated V1 crop: 4-byte header */
                             chr[chr_i].dot_addr = (uint8_t *)text->path + offset + 4;
+                            chr[chr_i].dot_owned = 0;
                             chr[chr_i].char_w = (uint8_t)(*(chr[chr_i].dot_addr - 2));
                             chr[chr_i].char_y = (uint8_t)(*(chr[chr_i].dot_addr - 4));
                             chr[chr_i].char_h = (uint8_t)(*(chr[chr_i].dot_addr - 1)) - chr[chr_i].char_y;
@@ -1041,6 +1060,8 @@ void gui_font_get_dot_info(gui_text_t *text)
                 for (uni_i = 0; uni_i < unicode_len; uni_i++)
                 {
                     chr[chr_i].unicode = unicode_buf[uni_i];
+                    chr[chr_i].dot_addr = NULL;
+                    chr[chr_i].dot_owned = 0;
                     chr[chr_i].w = 0;
                     chr[chr_i].h = chr_h;
                     uint32_t offset = 0;
@@ -1109,12 +1130,14 @@ void gui_font_get_dot_info(gui_text_t *text)
                                 line_byte = (chr[chr_i].char_w * render_mode + 8 - 1) / 8;
                                 chr[chr_i].w = line_byte * 8 / render_mode;
                                 chr[chr_i].dot_addr = (uint8_t *)text->path + offset + sizeof(GUI_BMP_GLYPH_HEAD_V2);
+                                chr[chr_i].dot_owned = 0;
                             }
                             else
 #endif /* ENABLE_FONT_V3_TYPO */
                             {
                                 /* @deprecated V1 crop: 4-byte header */
                                 chr[chr_i].dot_addr = (uint8_t *)text->path + offset + 4;
+                                chr[chr_i].dot_owned = 0;
                                 chr[chr_i].char_w = (uint8_t)(*(chr[chr_i].dot_addr - 2));
                                 chr[chr_i].char_y = (uint8_t)(*(chr[chr_i].dot_addr - 4));
                                 chr[chr_i].char_h = (uint8_t)(*(chr[chr_i].dot_addr - 1)) - chr[chr_i].char_y;
@@ -1175,6 +1198,8 @@ void gui_font_get_dot_info(gui_text_t *text)
             for (uni_i = 0; uni_i < unicode_len; uni_i++)
             {
                 chr[chr_i].unicode = unicode_buf[uni_i];
+                chr[chr_i].dot_addr = NULL;
+                chr[chr_i].dot_owned = 0;
                 chr[chr_i].w = aliened_font_size;
                 chr[chr_i].h = text->font_height;
                 uint16_t offset = 0;
@@ -1231,6 +1256,7 @@ void gui_font_get_dot_info(gui_text_t *text)
                     {
                         /* @deprecated V1 nocrop: 2-byte header */
                         chr[chr_i].dot_addr = (uint8_t *)(uintptr_t)((uintptr_t)offset * font_area + dot_offset + 4);
+                        chr[chr_i].dot_owned = 0;
                         chr[chr_i].char_w = (int16_t)(*(chr[chr_i].dot_addr - 2));
                         chr[chr_i].char_h = (int16_t)(*(chr[chr_i].dot_addr - 1));
                     }
@@ -1257,6 +1283,8 @@ void gui_font_get_dot_info(gui_text_t *text)
                 for (uni_i = 0; uni_i < unicode_len; uni_i++)
                 {
                     chr[chr_i].unicode = unicode_buf[uni_i];
+                    chr[chr_i].dot_addr = NULL;
+                    chr[chr_i].dot_owned = 0;
                     chr[chr_i].w = aliened_font_size;
                     chr[chr_i].h = text->font_height;
                     chr[chr_i].char_w = text->font_height / 2;
@@ -1306,6 +1334,7 @@ void gui_font_get_dot_info(gui_text_t *text)
                         {
                             /* @deprecated V1 nocrop: 2-byte header */
                             chr[chr_i].dot_addr = (uint8_t *)(uintptr_t)((uintptr_t)index * font_area + dot_offset + 4);
+                            chr[chr_i].dot_owned = 0;
                             chr[chr_i].char_w = (int16_t)(*(chr[chr_i].dot_addr - 2));
                             chr[chr_i].char_h = (int16_t)(*(chr[chr_i].dot_addr - 1));
                         }
@@ -2132,18 +2161,7 @@ void gui_font_mem_unload(gui_text_t *text)
 {
     if (text->data)
     {
-        mem_char_t *chr = text->data;
-        if (text->font_mode == FONT_SRC_FTL || text->font_mode == FONT_SRC_FILESYS)
-        {
-            for (int i = 0; i < text->font_len; i++)
-            {
-                if (chr[i].dot_addr && !chr[i].is_emoji &&
-                    !font_glyph_cache_contains(chr[i].dot_addr))
-                {
-                    gui_free(chr[i].dot_addr);
-                }
-            }
-        }
+        gui_font_release_dot_buffers(text->data, text->font_len);
         /* Free decoded emoji buffers before the cells holding them. */
         gui_font_free_emoji_cache(text);
         gui_free(text->data);
@@ -2156,18 +2174,7 @@ void gui_font_mem_destroy(gui_text_t *text)
 {
     if (text->data)
     {
-        mem_char_t *chr = text->data;
-        if (text->font_mode == FONT_SRC_FTL || text->font_mode == FONT_SRC_FILESYS)
-        {
-            for (int i = 0; i < text->font_len; i++)
-            {
-                if (chr[i].dot_addr && !chr[i].is_emoji &&
-                    !font_glyph_cache_contains(chr[i].dot_addr))
-                {
-                    gui_free(chr[i].dot_addr);
-                }
-            }
-        }
+        gui_font_release_dot_buffers(text->data, text->font_len);
         gui_font_free_emoji_cache(text);
         gui_free(text->data);
         text->data = NULL;

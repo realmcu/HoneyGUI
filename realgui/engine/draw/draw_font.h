@@ -57,6 +57,7 @@ typedef struct
     uint8_t *dot_addr;
     uint8_t *buf;
     uint8_t is_emoji;           /**< 1 = color emoji bitmap (dot_addr is ARGB source) */
+    uint8_t dot_owned;          /**< 1 = dot_addr is a heap block owned by this cell */
 
 #if ENABLE_FONT_V3_TYPO
     /* V3 bearing-based fields (zero-initialized for V1 glyphs) */

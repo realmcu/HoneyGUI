@@ -22,6 +22,28 @@ extern "C" {
 
 #define FONT_FILE_BMP_FLAG 0x01
 
+/**
+ * @brief Free glyph dot buffers owned by the cells.
+ *
+ * Fallback glyphs may come from fonts with a different source mode, so
+ * ownership is tracked per cell instead of by the text's primary mode.
+ *
+ * @param chr Glyph cell array.
+ * @param count Number of cells in the array.
+ */
+static inline void gui_font_release_dot_buffers(mem_char_t *chr, uint32_t count)
+{
+    for (uint32_t i = 0; i < count; i++)
+    {
+        if (chr[i].dot_owned)
+        {
+            gui_free(chr[i].dot_addr);
+            chr[i].dot_addr = NULL;
+            chr[i].dot_owned = 0;
+        }
+    }
+}
+
 typedef struct
 {
     uint8_t char_y;

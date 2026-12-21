@@ -124,12 +124,13 @@ typedef struct
  * @param bold_weight Bold expansion in pixels.
  * @param typo_ctx Typography mode and metrics.
  * @param dot_addr Glyph data retained for rendering.
+ * @param dot_owned 1 when dot_addr is a heap block owned by this cell.
  */
 static void ttf_populate_glyph_metrics(mem_char_t *chr, const FontGlyphData *glyphData,
                                        uint32_t unicode, uint16_t font_height,
                                        float scale, uint8_t bold_weight,
                                        const gui_font_typo_context_t *typo_ctx,
-                                       uint8_t *dot_addr);
+                                       uint8_t *dot_addr, uint8_t dot_owned);
 #endif
 
 /**
@@ -1463,12 +1464,13 @@ int gui_font_ttf_fallback_search(uint32_t unicode, uint16_t font_height,
 #if ENABLE_FONT_V3_TYPO
                 ttf_populate_glyph_metrics(out_chr, glyphData, unicode, font_height,
                                            scale, bold_weight, &fb_typo_ctx,
-                                           best->font_file + ttfoffset);
+                                           best->font_file + ttfoffset, 0);
 #else
                 out_chr->unicode = unicode;
                 out_chr->h = font_height;
                 out_chr->char_h = font_height;
                 out_chr->dot_addr = best->font_file + ttfoffset;
+                out_chr->dot_owned = 0;
                 out_chr->char_w = glyphData->advance * scale + bold_weight * 2;
                 if (out_chr->char_w == 0 && glyphData->x1 > glyphData->x0)
                 {
@@ -1515,12 +1517,13 @@ int gui_font_ttf_fallback_search(uint32_t unicode, uint16_t font_height,
 
 #if ENABLE_FONT_V3_TYPO
                             ttf_populate_glyph_metrics(out_chr, glyphData, unicode, font_height,
-                                                       scale, bold_weight, &fb_typo_ctx, dot_addr);
+                                                       scale, bold_weight, &fb_typo_ctx, dot_addr, 1);
 #else
                             out_chr->unicode = unicode;
                             out_chr->h = font_height;
                             out_chr->char_h = font_height;
                             out_chr->dot_addr = dot_addr;
+                            out_chr->dot_owned = 1;
                             out_chr->char_w = glyphData->advance * scale + bold_weight * 2;
                             if (out_chr->char_w == 0 && glyphData->x1 > glyphData->x0)
                             {
@@ -1580,12 +1583,13 @@ int gui_font_ttf_fallback_search(uint32_t unicode, uint16_t font_height,
 
 #if ENABLE_FONT_V3_TYPO
                                 ttf_populate_glyph_metrics(out_chr, glyphData, unicode, font_height,
-                                                           scale, bold_weight, &fb_typo_ctx, dot_addr);
+                                                           scale, bold_weight, &fb_typo_ctx, dot_addr, 1);
 #else
                                 out_chr->unicode = unicode;
                                 out_chr->h = font_height;
                                 out_chr->char_h = font_height;
                                 out_chr->dot_addr = dot_addr;
+                                out_chr->dot_owned = 1;
                                 out_chr->char_w = glyphData->advance * scale + bold_weight * 2;
                                 if (out_chr->char_w == 0 && glyphData->x1 > glyphData->x0)
                                 {
@@ -1697,12 +1701,13 @@ static void ttf_populate_glyph_metrics(mem_char_t *chr, const FontGlyphData *gly
                                        uint32_t unicode, uint16_t font_height,
                                        float scale, uint8_t bold_weight,
                                        const gui_font_typo_context_t *typo_ctx,
-                                       uint8_t *dot_addr)
+                                       uint8_t *dot_addr, uint8_t dot_owned)
 {
     chr->unicode = unicode;
     chr->h = font_height;
     chr->char_h = font_height;
     chr->dot_addr = dot_addr;
+    chr->dot_owned = dot_owned;
 
     if (typo_ctx->is_v3)
     {
@@ -2108,12 +2113,13 @@ static void font_ttf_get_info(gui_text_t *text)
 #if ENABLE_FONT_V3_TYPO
                     ttf_populate_glyph_metrics(&chr[chr_i], glyphData, unicode_buf[uni_i],
                                                text->font_height, scale, text->bold_weight,
-                                               &typo_ctx, font_ptr);
+                                               &typo_ctx, font_ptr, 0);
 #else
                     chr[chr_i].unicode = unicode_buf[uni_i];
                     chr[chr_i].h = text->font_height;
                     chr[chr_i].char_h = text->font_height;
                     chr[chr_i].dot_addr = font_ptr;
+                    chr[chr_i].dot_owned = 0;
                     chr[chr_i].char_w = glyphData->advance * scale + text->bold_weight * 2;
                     if (chr[chr_i].char_w == 0 && glyphData->x1 > glyphData->x0)
                     {
@@ -2153,12 +2159,13 @@ static void font_ttf_get_info(gui_text_t *text)
 #if ENABLE_FONT_V3_TYPO
                     ttf_populate_glyph_metrics(&chr[chr_i], glyphData, unicode_buf[uni_i],
                                                text->font_height, scale, text->bold_weight,
-                                               &typo_ctx, dot_addr);
+                                               &typo_ctx, dot_addr, 1);
 #else
                     chr[chr_i].unicode = unicode_buf[uni_i];
                     chr[chr_i].h = text->font_height;
                     chr[chr_i].char_h = text->font_height;
                     chr[chr_i].dot_addr = dot_addr;
+                    chr[chr_i].dot_owned = 1;
                     chr[chr_i].char_w = glyphData->advance * scale + text->bold_weight * 2;
                     if (chr[chr_i].char_w == 0 && glyphData->x1 > glyphData->x0)
                     {
@@ -2207,12 +2214,13 @@ static void font_ttf_get_info(gui_text_t *text)
 #if ENABLE_FONT_V3_TYPO
                     ttf_populate_glyph_metrics(&chr[chr_i], glyphData, unicode_buf[uni_i],
                                                text->font_height, scale, text->bold_weight,
-                                               &typo_ctx, dot_addr);
+                                               &typo_ctx, dot_addr, 1);
 #else
                     chr[chr_i].unicode = unicode_buf[uni_i];
                     chr[chr_i].h = text->font_height;
                     chr[chr_i].char_h = text->font_height;
                     chr[chr_i].dot_addr = dot_addr;
+                    chr[chr_i].dot_owned = 1;
                     chr[chr_i].char_w = glyphData->advance * scale + text->bold_weight * 2;
                     if (chr[chr_i].char_w == 0 && glyphData->x1 > glyphData->x0)
                     {
@@ -2310,16 +2318,7 @@ void gui_font_ttf_destroy(gui_text_t *text)
     if (text->data)
     {
         mem_char_t *chr = text->data;
-        if (text->font_mode == FONT_SRC_FTL || text->font_mode == FONT_SRC_FILESYS)
-        {
-            for (int i = 0; i < text->font_len; i++)
-            {
-                if (!chr[i].is_emoji)
-                {
-                    gui_free(chr[i].dot_addr);
-                }
-            }
-        }
+        gui_font_release_dot_buffers(chr, text->font_len);
         gui_font_free_emoji_cache(text);
         for (int i = 0; i < text->font_len; i++)
         {
