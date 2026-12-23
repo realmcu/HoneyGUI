@@ -70,6 +70,8 @@
 ~~~~~~~~
 由于所有控件都继承自基类 ``gui_obj`` ，几乎所有控件都可以通过 ``gui_obj_add_event_cb`` 绑定回调函数来响应触摸事件。触摸事件类型丰富，例如点击 ``GUI_EVENT_TOUCH_CLICKED`` 、长按 ``GUI_EVENT_TOUCH_LONG`` ，以及上下左右各方向的滑动等。此外，控件也可以根据 ``touch_info_t`` 结构体中的实时触摸坐标来调整自身的显示。
 
+手指抬起后会立即派发点击事件。如果触摸点上有控件监听了双击 ``GUI_EVENT_TOUCH_DOUBLE_CLICKED`` 或三击 ``GUI_EVENT_TOUCH_TRIPLE_CLICKED`` ，则最多等待 300 毫秒，确认后面没有连续点击再派发。
+
 控件内部会在其准备函数（如 ``gui_win_prepare`` ）中通过 ``tp_get_info`` 函数获取触摸信息并进行处理。
 
 在应用程序层面，可以为控件绑定事件回调函数。例如，下面的回调函数会在被触发时置位来电标志：

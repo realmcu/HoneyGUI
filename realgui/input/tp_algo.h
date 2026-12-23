@@ -24,6 +24,14 @@ extern "C" {
  *                         Types
  *============================================================================*/
 
+/** Click reported in the current frame */
+typedef struct tp_click_info
+{
+    uint8_t count;  //!< clicks in the sequence so far, 0 if no click is reported in this frame
+    bool    final;  //!< the sequence is over, no further click can extend it
+    int16_t x;      //!< x of the first click in the sequence
+    int16_t y;      //!< y of the first click in the sequence
+} tp_click_info_t;
 
 /*============================================================================*
  *                         Constants
@@ -65,6 +73,21 @@ struct touch_info *tp_algo_process(struct gui_touch_port_data *raw_data);
  * @return struct touch_info*
  */
 struct touch_info *tp_get_info(void);
+
+/**
+ * @brief Get the click reported in the current frame.
+ *
+ * A click is reported on release. If it is not final and nobody calls tp_finish_click(),
+ * it is reported again as final once no further click can follow.
+ *
+ * @return const tp_click_info_t* never NULL, count is 0 if there is no click
+ */
+const tp_click_info_t *tp_get_click_info(void);
+
+/**
+ * @brief End the click sequence reported in the current frame, the next click counts from one.
+ */
+void tp_finish_click(void);
 
 
 #ifdef __cplusplus

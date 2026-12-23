@@ -42,6 +42,7 @@ typedef struct
 
 static pending_event_t pending_events[MAX_EVENT_CNT];
 static uint8_t event_cnt = 0;
+static bool click_wait = false; // A hit object listens for a longer click sequence
 
 /*============================================================================*
  *                           Private Functions
@@ -77,6 +78,28 @@ static void gui_obj_store_event(gui_obj_t *obj, gui_event_code_t event, const vo
             event_cnt++;
         }
     }
+}
+
+static bool gui_obj_event_is_click(gui_event_code_t event)
+{
+    return (event == GUI_EVENT_TOUCH_CLICKED) || (event == GUI_EVENT_TOUCH_DOUBLE_CLICKED) ||
+           (event == GUI_EVENT_TOUCH_TRIPLE_CLICKED);
+}
+
+/* Check whether the object is hit by a sequence of count clicks, or has to wait for it. */
+static bool gui_obj_hit_click(gui_obj_t *obj, uint8_t count)
+{
+    const tp_click_info_t *click = tp_get_click_info();
+
+    if ((click->count == 0) || (gui_obj_point_in_obj_rect(obj, click->x, click->y) == false))
+    {
+        return false;
+    }
+    if ((count > click->count) && (click->final == false))
+    {
+        click_wait = true;
+    }
+    return count == click->count;
 }
 
 /*============================================================================*
@@ -146,7 +169,7 @@ void gui_obj_enable_event(gui_obj_t *obj, gui_event_code_t event, const void *in
     switch (event)
     {
     case GUI_EVENT_TOUCH_CLICKED:
-        if ((tp->type == TOUCH_SHORT) && (gui_obj_point_in_obj_rect(obj, tp->x, tp->y) == true))
+        if (gui_obj_hit_click(obj, 1) == true)
         {
             gui_obj_store_event(obj, event, indev_name);
         }
@@ -158,13 +181,13 @@ void gui_obj_enable_event(gui_obj_t *obj, gui_event_code_t event, const void *in
         }
         break;
     case GUI_EVENT_TOUCH_DOUBLE_CLICKED:
-        if ((tp->type == TOUCH_DOUBLE) && (gui_obj_point_in_obj_rect(obj, tp->x, tp->y) == true))
+        if (gui_obj_hit_click(obj, 2) == true)
         {
             gui_obj_store_event(obj, event, indev_name);
         }
         break;
     case GUI_EVENT_TOUCH_TRIPLE_CLICKED:
-        if ((tp->type == TOUCH_TRIPLE) && (gui_obj_point_in_obj_rect(obj, tp->x, tp->y) == true))
+        if (gui_obj_hit_click(obj, 3) == true)
         {
             gui_obj_store_event(obj, event, indev_name);
         }
@@ -263,11 +286,38 @@ void gui_obj_event_dispatch(bool enable_event)
 {
     if (enable_event == true)
     {
-        for (uint32_t i = 0; i < event_cnt; i++)
+        bool wait = click_wait;
+
+        if (wait == false)
         {
-            pending_events[i].cb(pending_events[i].obj, &pending_events[i].event);
+            tp_finish_click();
+        }
+        /* Release and click can share a frame: a click always comes after the other events. */
+        for (uint32_t pass = 0; pass < (wait ? 1U : 2U); pass++)
+        {
+            for (uint32_t i = 0; i < event_cnt; i++)
+            {
+                pending_event_t *pending = &pending_events[i];
+                if ((pending->obj != NULL) &&
+                    (gui_obj_event_is_click(pending->event.code) == (pass == 1U)))
+                {
+                    pending->cb(pending->obj, &pending->event);
+                }
+            }
         }
     }
     event_cnt = 0;
+    click_wait = false;
+}
+
+void gui_obj_event_cancel(void *obj)
+{
+    for (uint32_t i = 0; i < event_cnt; i++)
+    {
+        if (pending_events[i].obj == obj)
+        {
+            pending_events[i].obj = NULL;
+        }
+    }
 }
 // #endif

@@ -71,6 +71,8 @@ Widget Response
 ~~~~~~~~~~~~~~~~
 Since all widgets inherit from the base class ``gui_obj``, almost any widget can respond to touch events by binding a callback with ``gui_obj_add_event_cb``. A rich set of touch event types is available, such as click (``GUI_EVENT_TOUCH_CLICKED``), long press (``GUI_EVENT_TOUCH_LONG``), and slides in all directions. In addition, a widget can also adjust its display according to the real-time touch coordinates in the ``touch_info_t`` structure.
 
+A click is dispatched as soon as the finger is released. If a widget under the touch point listens for ``GUI_EVENT_TOUCH_DOUBLE_CLICKED`` or ``GUI_EVENT_TOUCH_TRIPLE_CLICKED``, the click is held for up to 300 ms to see whether more clicks follow.
+
 Internally, a widget obtains and processes touch information via ``tp_get_info`` in its preparation function (such as ``gui_win_prepare``).
 
 At the application level, a callback function can be bound to a widget's event. For example, the following callback sets the incoming-call flag when it is triggered:

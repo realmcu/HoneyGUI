@@ -57,10 +57,12 @@ static bool long_button_flag = false;
 
 #define MULTI_CLICK_INTERVAL_MS   300  // Maximum time between clicks
 #define MULTI_CLICK_POSITION_THR  20  // Maximum position deviation between clicks
+#define MULTI_CLICK_MAX           3   // Triple click is the longest sequence
 static uint32_t click_cnt = 0;
 static uint32_t last_click_time = 0;
 static int16_t last_click_x = 0;
 static int16_t last_click_y = 0;
+static tp_click_info_t click_info = {0};
 
 static bool tp_left_moved_flag = false;
 static bool tp_right_moved_flag = false;
@@ -433,6 +435,49 @@ static bool tp_judge_long_pressed(struct gui_touch_port_data *raw_data)
     return false;
 }
 
+static void tp_report_click(bool final)
+{
+    click_info.count = click_cnt;
+    click_info.final = final;
+    click_info.x = last_click_x;
+    click_info.y = last_click_y;
+    if (final)
+    {
+        click_cnt = 0;
+    }
+}
+
+static void tp_set_click_type(void)
+{
+    switch (click_info.count)
+    {
+    case 1:
+        tp.type = TOUCH_SHORT;
+        break;
+    case 2:
+        tp.type = TOUCH_DOUBLE;
+        break;
+    default:
+        tp.type = TOUCH_TRIPLE;
+        break;
+    }
+}
+
+/* Report a waiting click as soon as the current touch can no longer extend it. */
+static void tp_flush_click(struct gui_touch_port_data *raw_data)
+{
+    if (click_cnt == 0)
+    {
+        return;
+    }
+    if ((abs(tp.x - last_click_x) > MULTI_CLICK_POSITION_THR) ||
+        (abs(tp.y - last_click_y) > MULTI_CLICK_POSITION_THR) ||
+        (tp_judge_same_point() == false) || (tp_judge_short_press(raw_data) == false))
+    {
+        tp_report_click(true);
+    }
+}
+
 static bool tp_judge_short_click(struct gui_touch_port_data *raw_data)
 {
     if ((tp_judge_same_point() == true) && (tp_judge_short_press(raw_data) == true))
@@ -441,24 +486,14 @@ static bool tp_judge_short_click(struct gui_touch_port_data *raw_data)
         {
             last_click_x = tp.x;
             last_click_y = tp.y;
-            click_cnt++;
         }
-        else if ((abs(tp.x - last_click_x) <= MULTI_CLICK_POSITION_THR) &&
-                 (abs(tp.y - last_click_y) <= MULTI_CLICK_POSITION_THR)) // Is same click position
-        {
-            click_cnt++;
-        }
-        else // Not same click position, a new click
-        {
-            click_cnt = 1;
-            last_click_x = tp.x;
-            last_click_y = tp.y;
-        }
+        click_cnt++;
         last_click_time = gui_ms_get();
-        TP_LOG("type = TOUCH_SHORT \n");
+        tp_report_click(click_cnt >= MULTI_CLICK_MAX);
+        tp_set_click_type();
+        TP_LOG("click count = %d \n", click_info.count);
         return true;
     }
-    click_cnt = 0;
     return false;
 }
 
@@ -560,6 +595,11 @@ struct touch_info *tp_algo_process(struct gui_touch_port_data *raw_data)
     GUI_ASSERT(raw_data != NULL);
     uint8_t flag = tp_judge_relese_or_press(raw_data);
 
+    click_info.count = 0;
+    if (flag != 0)
+    {
+        tp_flush_click(raw_data);
+    }
 
     if (flag == GUI_TOUCH_EVENT_DOWN)
     {
@@ -640,22 +680,8 @@ struct touch_info *tp_algo_process(struct gui_touch_port_data *raw_data)
         {
             tp.x = last_click_x;
             tp.y = last_click_y;
-            switch (click_cnt)
-            {
-            case 1:
-                tp.type = TOUCH_SHORT;
-                break;
-            case 2:
-                tp.type = TOUCH_DOUBLE;
-                break;
-            case 3:
-                tp.type = TOUCH_TRIPLE;
-                break;
-            default:
-                gui_log("Click too many times!!!\n");
-                break;
-            }
-            click_cnt = 0;
+            tp_report_click(true);
+            tp_set_click_type();
         }
         else
         {
@@ -671,5 +697,18 @@ struct touch_info *tp_algo_process(struct gui_touch_port_data *raw_data)
 touch_info_t *tp_get_info(void)
 {
     return &tp;
+}
+
+const tp_click_info_t *tp_get_click_info(void)
+{
+    return &click_info;
+}
+
+void tp_finish_click(void)
+{
+    if (click_info.count != 0)
+    {
+        click_cnt = 0;
+    }
 }
 #endif

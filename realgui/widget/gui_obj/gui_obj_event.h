@@ -80,6 +80,12 @@ void gui_obj_enable_event(gui_obj_t *obj, gui_event_code_t event_code, const voi
  */
 void gui_obj_event_dispatch(bool enable_event);
 
+/**
+ * @brief Drop the events queued for an object that is being destroyed. Only for the GUI core.
+ * @param obj Pointer to the GUI object.
+ */
+void gui_obj_event_cancel(void *obj);
+
 #ifdef __cplusplus
 }
 #endif

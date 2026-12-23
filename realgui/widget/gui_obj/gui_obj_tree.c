@@ -59,6 +59,7 @@ static void gui_obj_destroy_cb(gui_obj_t *obj)
         obj->obj_cb(obj, OBJ_DESTROY);
     }
 
+    gui_obj_event_cancel(obj);
     if (obj->event_dsc != NULL)
     {
         gui_free(obj->event_dsc);
