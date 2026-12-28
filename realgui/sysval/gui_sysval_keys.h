@@ -27,7 +27,8 @@
  * (power/battery/remaining_seconds predates this rule). Fixed-point
  * values are integers in the documented unit, for example 365 in tenths of
  * a degree is 36.5 degrees. A state is GUI_SYSVAL_TYPE_STR holding one of
- * the lower-case tokens listed for its key.
+ * the lower-case tokens listed for its key, unless the key documents
+ * Type: GUI_SYSVAL_TYPE_INT with a numeric encoding.
  *
  * Strings hold at most GUI_SYSVAL_STR_MAX - 1 bytes. Longer text is
  * truncated by the adapter, on a UTF-8 character boundary.
@@ -341,6 +342,29 @@ extern "C" {
 
 
 /*============================================================================*
+ *                         Sensors
+ *============================================================================*/
+
+/**
+ * Accelerometer runtime state.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 unsupported, 1 not started, 2 acquiring, 3 suspended, 4 fault
+ */
+#define GUI_SYSVAL_KEY_SENSOR_ACCELEROMETER_STATE "sensor/accelerometer/state"
+
+/**
+ * PPG (heart-rate / blood oxygen) sensor runtime state.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 unsupported, 1 not started, 2 acquiring, 3 suspended, 4 fault
+ */
+#define GUI_SYSVAL_KEY_SENSOR_PPG_STATE "sensor/ppg/state"
+
+
+/*============================================================================*
  *                         Health
  *============================================================================*/
 
@@ -459,6 +483,16 @@ extern "C" {
 #define GUI_SYSVAL_KEY_HEALTH_HEART_RATE_AGE "health/heart_rate/age"
 
 /**
+ * Latest heart-rate reading status.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 none, 1 pending, 2 valid, 3 not worn, 4 bad contact,
+ * 5 timeout, 6 fault, 7 suspended, 8 unsupported
+ */
+#define GUI_SYSVAL_KEY_HEALTH_HEART_RATE_STATUS "health/heart_rate/status"
+
+/**
  * Latest valid blood oxygen measurement.
  *
  * Access: Read-only
@@ -505,6 +539,16 @@ extern "C" {
  * Unit: Seconds
  */
 #define GUI_SYSVAL_KEY_HEALTH_SPO2_AGE "health/spo2/age"
+
+/**
+ * Latest blood oxygen reading status.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 none, 1 pending, 2 valid, 3 not worn, 4 bad contact,
+ * 5 timeout, 6 fault, 7 suspended, 8 unsupported
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SPO2_STATUS "health/spo2/status"
 
 /**
  * Systolic pressure of the latest valid blood-pressure measurement.
@@ -626,6 +670,169 @@ extern "C" {
  */
 #define GUI_SYSVAL_KEY_HEALTH_SLEEP_SUMMARY_COMPLETE \
     "health/sleep/summary_complete"
+
+/**
+ * Health history sync session state.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 idle, 1 counting, 2 transferring, 3 waiting for phone ACK,
+ * 4 committing
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_STATE "health/sync/state"
+
+/**
+ * Last health history sync interruption reason.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Encoding: 0 none, 1 disconnected, 2 ACK timeout, 3 read failed,
+ * 4 send failed, 5 commit failed
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_REASON "health/sync/reason"
+
+/**
+ * Whether a failed or interrupted health history sync can be retried.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_BOOL
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_RETRYABLE "health/sync/retryable"
+
+/**
+ * Watch-side retry request for the health history sync.
+ *
+ * Access: Write-only
+ * Type: GUI_SYSVAL_TYPE_BOOL
+ * Writing true clears an interrupted state; the next phone pull resumes from
+ * the confirmed watermark. Writing false is rejected with
+ * GUI_SYSVAL_STATUS_INVALID_VALUE. This is a request key rather than state:
+ * every successful write starts the operation.
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_RETRY "health/sync/retry"
+
+/**
+ * Records in the current health history sync snapshot.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: >= 0
+ * Unit: Records
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_TOTAL "health/sync/total"
+
+/**
+ * Records already sent in the current health history sync.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: >= 0
+ * Unit: Records
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SENT "health/sync/sent"
+
+/*
+ * Per-domain health history sync overview keys.
+ *
+ * Domain tokens are pedo (activity), sleep, hr and spo2. Every field is a
+ * read-only integer except WAITING_ACK and COMPLETE, which are booleans:
+ *   RETAINED_FIRST / RETAINED_LAST  earliest / latest retained record ts
+ *   TRANSFER_FIRST / TRANSFER_LAST  range sent in the current/last session
+ *   CONFIRMED                       persisted sync watermark (record ts)
+ *   RESUME                          first unconfirmed record ts
+ *   PENDING                         records newer than the watermark
+ *   LAST_SUCCESS                    wall-clock time of the last commit
+ *   WAITING_ACK                     session sent 0x41 and waits for 0x42
+ *   COMPLETE                        no pending data and whole night complete
+ *                                   (sleep requires the whole-night flag)
+ * All timestamps are wall-clock seconds. These keys always describe the
+ * current sync snapshot; a timestamp field is 0 until its event has happened
+ * (no retained record, no transfer started, never confirmed, never committed).
+ * A real wall-clock timestamp is never 0.
+ */
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_RETAINED_FIRST \
+    "health/sync/pedo/retained_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_RETAINED_LAST \
+    "health/sync/pedo/retained_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_TRANSFER_FIRST \
+    "health/sync/pedo/transfer_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_TRANSFER_LAST \
+    "health/sync/pedo/transfer_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_CONFIRMED \
+    "health/sync/pedo/confirmed"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_RESUME \
+    "health/sync/pedo/resume"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_PENDING \
+    "health/sync/pedo/pending"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_LAST_SUCCESS \
+    "health/sync/pedo/last_success"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_WAITING_ACK \
+    "health/sync/pedo/waiting_ack"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_PEDO_COMPLETE \
+    "health/sync/pedo/complete"
+
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_RETAINED_FIRST \
+    "health/sync/sleep/retained_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_RETAINED_LAST \
+    "health/sync/sleep/retained_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_TRANSFER_FIRST \
+    "health/sync/sleep/transfer_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_TRANSFER_LAST \
+    "health/sync/sleep/transfer_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_CONFIRMED \
+    "health/sync/sleep/confirmed"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_RESUME \
+    "health/sync/sleep/resume"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_PENDING \
+    "health/sync/sleep/pending"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_LAST_SUCCESS \
+    "health/sync/sleep/last_success"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_WAITING_ACK \
+    "health/sync/sleep/waiting_ack"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SLEEP_COMPLETE \
+    "health/sync/sleep/complete"
+
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_RETAINED_FIRST \
+    "health/sync/hr/retained_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_RETAINED_LAST \
+    "health/sync/hr/retained_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_TRANSFER_FIRST \
+    "health/sync/hr/transfer_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_TRANSFER_LAST \
+    "health/sync/hr/transfer_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_CONFIRMED \
+    "health/sync/hr/confirmed"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_RESUME \
+    "health/sync/hr/resume"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_PENDING \
+    "health/sync/hr/pending"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_LAST_SUCCESS \
+    "health/sync/hr/last_success"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_WAITING_ACK \
+    "health/sync/hr/waiting_ack"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_HR_COMPLETE \
+    "health/sync/hr/complete"
+
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_RETAINED_FIRST \
+    "health/sync/spo2/retained_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_RETAINED_LAST \
+    "health/sync/spo2/retained_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_TRANSFER_FIRST \
+    "health/sync/spo2/transfer_first"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_TRANSFER_LAST \
+    "health/sync/spo2/transfer_last"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_CONFIRMED \
+    "health/sync/spo2/confirmed"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_RESUME \
+    "health/sync/spo2/resume"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_PENDING \
+    "health/sync/spo2/pending"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_LAST_SUCCESS \
+    "health/sync/spo2/last_success"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_WAITING_ACK \
+    "health/sync/spo2/waiting_ack"
+#define GUI_SYSVAL_KEY_HEALTH_SYNC_SPO2_COMPLETE \
+    "health/sync/spo2/complete"
 
 
 /*============================================================================*
