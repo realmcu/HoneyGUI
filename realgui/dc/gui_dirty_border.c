@@ -6,6 +6,7 @@
 
 #include <string.h>
 #include "guidef.h"
+#include "gui_api.h"
 #include "gui_dirty_border.h"
 
 /* Storage for previous frame's dirty regions (for cleanup in next frame) */
@@ -143,11 +144,22 @@ uint16_t dirty_border_prepare(gui_dirty_region_manager_t *mgr)
         return mgr->count;
     }
 
-    /* In full_refresh mode or no dirty regions, no cleanup needed */
+    /* In full_refresh mode or no dirty regions, no cleanup needed for dirty
+     * regions. A full refresh still draws the screen-edge debug border, and that
+     * stays on the panel when the next frame only repaints a dirty region, so
+     * remember the screen rect for cleanup then. */
     if (mgr->full_refresh || mgr->count == 0)
     {
-        /* full_refresh will overwrite everything, no cleanup needed next frame */
         s_prev_count = 0;
+        if (mgr->full_refresh && s_border_enabled)
+        {
+            gui_dispdev_t *dc = gui_get_dc();
+            s_prev_regions[0] = (gui_rect_t)
+            {
+                0, 0, dc->screen_width - 1, dc->screen_height - 1
+            };
+            s_prev_count = 1;
+        }
         s_prev_border_enabled = s_border_enabled;
         return mgr->count;
     }
