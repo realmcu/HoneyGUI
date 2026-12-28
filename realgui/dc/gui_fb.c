@@ -12,7 +12,6 @@
 #include "gui_post_process.h"
 
 
-static bool fb_change = false;
 static bool fb_skip_clear = false;
 static uint32_t gui_obj_count;
 static uint32_t obj_count;
@@ -35,6 +34,10 @@ static gui_color_t fb_bg_color =
 
 void gui_set_bg_color(gui_color_t color)
 {
+    if (fb_bg_color.color.argb_full != color.color.argb_full)
+    {
+        gui_fb_change();
+    }
     fb_bg_color = color;
 }
 
@@ -223,6 +226,25 @@ static void obj_draw_prepare(gui_obj_t *object)
     }
 }
 
+/**
+ * @brief Turn the changes of this frame into dirty regions, once for the whole tree.
+ *
+ * Runs after every prepare callback and timer, so obj->active and obj->matrix are
+ * what obj_draw_scan() is about to use. Hidden and off-screen branches are walked
+ * too: their prepare callbacks do not run, yet what they painted must be erased.
+ */
+static void obj_dirty_collect(gui_obj_t *object)
+{
+    gui_node_list_t *node = NULL;
+
+    gui_list_for_each(node, &object->child_list)
+    {
+        gui_obj_t *obj = gui_list_entry(node, gui_obj_t, brother_list);
+        gui_obj_track_dirty_region(obj);
+        obj_dirty_collect(obj);
+    }
+}
+
 static void obj_draw_scan(gui_obj_t *obj)
 {
 
@@ -354,6 +376,36 @@ static gui_rect_t merge_to_bbox(const gui_rect_t *rects, uint16_t count)
 }
 
 /**
+ * @brief Pick the part of a section that has to be redrawn.
+ *
+ * Panels commonly accept only even start columns/rows and even sizes, so the box
+ * is widened to 2-pixel boundaries.
+ *
+ * @return false if the section can be skipped
+ */
+static bool section_get_dirty(const gui_dirty_region_manager_t *mgr, gui_rect_t *section)
+{
+    if (mgr->full_refresh)
+    {
+        return true;
+    }
+
+    gui_rect_t intersections[GUI_MAX_DIRTY_REGIONS];
+    uint16_t count = find_dirty_intersections(section, mgr, intersections, GUI_MAX_DIRTY_REGIONS);
+    if (count == 0)
+    {
+        return false;
+    }
+
+    gui_rect_t bbox = merge_to_bbox(intersections, count);
+    section->x1 = _UI_MAX(section->x1, bbox.x1 & ~1);
+    section->y1 = _UI_MAX(section->y1, bbox.y1 & ~1);
+    section->x2 = _UI_MIN(section->x2, bbox.x2 | 1);
+    section->y2 = _UI_MIN(section->y2, bbox.y2 | 1);
+    return true;
+}
+
+/**
  * @brief Draw debug borders for dirty regions in the current section.
  *
  * Only draws borders for real dirty regions (not cleanup rects).
@@ -368,7 +420,7 @@ static void draw_section_borders(gui_dispdev_t *dc, gui_dirty_region_manager_t *
         return;
     }
 
-    if (mgr->full_refresh || mgr->count == 0)
+    if (mgr->full_refresh)
     {
         gui_rect_t screen_rect = {0, 0, dc->screen_width - 1, dc->screen_height - 1};
         draw_dirty_border(dc, &screen_rect);
@@ -432,6 +484,17 @@ static void gui_pfb_draw(gui_obj_t *root)
      * as cleanup regions, return count of real (current frame) dirty regions */
     uint16_t real_dirty_count = dirty_border_prepare(mgr);
 
+    uint32_t last_section = 0;
+    for (uint32_t i = 0; i < dc->section_total; i++)
+    {
+        gui_rect_t rect = calc_section_rect(dc, i);
+        if (section_get_dirty(mgr, &rect))
+        {
+            last_section = i;
+        }
+    }
+
+    dc->section_first = true;
     for (uint32_t i = 0; i < dc->section_total; i++)
     {
         /* --- 1. Calculate section bounds --- */
@@ -439,39 +502,30 @@ static void gui_pfb_draw(gui_obj_t *root)
         uint32_t line_section_cnt = (dc->pfb_type == PFB_Y_DIRECTION)
                                     ? dc->fb_height : dc->fb_width;
 
-        /* --- 2. Dirty region intersection check --- */
-        gui_rect_t intersections[GUI_MAX_DIRTY_REGIONS];
-        uint16_t intersection_count = 0;
-
-        if (!mgr->full_refresh && mgr->count > 0)
+        /* --- 2. Skip the section, or narrow it to its dirty part --- */
+        if (!section_get_dirty(mgr, &section_rect))
         {
-            intersection_count = find_dirty_intersections(&section_rect, mgr,
-                                                          intersections, GUI_MAX_DIRTY_REGIONS);
-            if (intersection_count == 0)
-            {
-                continue;
-            }
+            continue;
         }
+        dc->section = section_rect;
+        dc->section_count = i;
+        dc->section_last = (i == last_section);
 
         /* --- 3. Select framebuffer (double buffering) --- */
-        dc->frame_buf = (i % 2 == 0) ? dc->disp_buf_1 : dc->disp_buf_2;
-        dc->section_count = i;
+        /* Alternate on the buffer used last, not on the section index: once
+         * sections are skipped, that index would pick a buffer which may still
+         * be on its way to the LCD. */
+        dc->frame_buf = (dc->frame_buf == dc->disp_buf_1) ? dc->disp_buf_2 : dc->disp_buf_1;
 
         /* --- 4. Clear framebuffer and render --- */
         if (!fb_skip_clear)
         {
-            gui_fb_clear(dc->frame_buf, fb_bg_color, ((size_t)dc->fb_height * dc->fb_width));
-        }
-
-        if (mgr->full_refresh || mgr->count == 0)
-        {
-            dc->section = section_rect;
-        }
-        else
-        {
-            dc->section = merge_to_bbox(intersections, intersection_count);
+            gui_fb_clear(dc->frame_buf, fb_bg_color,
+                         (size_t)(section_rect.x2 - section_rect.x1 + 1) *
+                         (section_rect.y2 - section_rect.y1 + 1));
         }
         obj_draw_scan(root);
+        dc->section_first = false;
 
         /* --- 5. Post-processing and debug borders --- */
         post_process_handle();
@@ -488,13 +542,13 @@ static void gui_pfb_draw(gui_obj_t *root)
     }
 
     gui_flash_boost_disable();
-    gui_dirty_region_clear();
 }
 
 static void gui_fb_draw(gui_obj_t *root)
 {
     draw_fb_measure_start_time = gui_ms_get();
     gui_dispdev_t *dc = gui_get_dc();
+    gui_dirty_region_get_manager()->drawing = true;
 
     if (dc->reset_lcd_timer != NULL)
     {
@@ -512,51 +566,22 @@ static void gui_fb_draw(gui_obj_t *root)
     }
     else if (dc->type == DC_SINGLE)
     {
-        gui_dirty_region_manager_t *mgr = gui_dirty_region_get_manager();
-
-        if (mgr->full_refresh || mgr->count == 0)
+        /* The buffer holds the whole screen and lcd_update() sends it as such,
+         * while drawing packs rows by section width: always refresh in full. */
+        dc->section_first = true;
+        dc->section_last = true;
+        if (!fb_skip_clear)
         {
-            // Full screen refresh (fallback mode or no dirty regions)
-            // TODO: Performance optimization - clear only dirty regions instead of full framebuffer
-            if (!fb_skip_clear)
-            {
-                gui_fb_clear(dc->frame_buf, fb_bg_color, ((size_t)dc->fb_height * dc->fb_width));
-            }
-            dc->section = (gui_rect_t) {0, 0, dc->fb_width - 1, dc->fb_height - 1};
-            obj_draw_scan(root);
+            gui_fb_clear(dc->frame_buf, fb_bg_color, ((size_t)dc->fb_height * dc->fb_width));
         }
-        else
-        {
-            // Dirty region optimized rendering
-            // TODO: Performance optimization - clear only dirty regions instead of full framebuffer
-            if (!fb_skip_clear)
-            {
-                gui_fb_clear(dc->frame_buf, fb_bg_color, ((size_t)dc->fb_height * dc->fb_width));
-            }
-
-            for (uint16_t i = 0; i < mgr->count; i++)
-            {
-                dc->section = mgr->regions[i];
-                obj_draw_scan(root);
-            }
-        }
+        dc->section = (gui_rect_t) {0, 0, dc->fb_width - 1, dc->fb_height - 1};
+        obj_draw_scan(root);
 
         post_process_handle();
 
         if (gui_dirty_border_is_enabled())
         {
-            if (mgr->full_refresh || mgr->count == 0)
-            {
-                gui_rect_t full_screen = {0, 0, dc->fb_width - 1, dc->fb_height - 1};
-                draw_dirty_border(dc, &full_screen);
-            }
-            else
-            {
-                for (uint16_t i = 0; i < mgr->count; i++)
-                {
-                    draw_dirty_border(dc, &mgr->regions[i]);
-                }
-            }
+            draw_dirty_border(dc, &dc->section);
         }
 
         if (dc->lcd_draw_sync != NULL)
@@ -564,9 +589,6 @@ static void gui_fb_draw(gui_obj_t *root)
             dc->lcd_draw_sync();
         }
         dc->lcd_update(dc);
-
-        // Clear dirty regions at frame end
-        gui_dirty_region_clear();
     }
     else if (dc->type == DC_DOUBLE)
     {
@@ -582,6 +604,8 @@ static void gui_fb_draw(gui_obj_t *root)
         {
             dc->frame_buf = dc->disp_buf_2;
         }
+        dc->section_first = true;
+        dc->section_last = true;
         if (!fb_skip_clear)
         {
             gui_fb_clear(dc->frame_buf, fb_bg_color, ((size_t)dc->fb_height * dc->fb_width));
@@ -596,6 +620,7 @@ static void gui_fb_draw(gui_obj_t *root)
         dc->lcd_update(dc);
     }
     post_process_end();
+    gui_dirty_region_clear();
     draw_fb_measure_end_time = gui_ms_get();
 
     render_time_ms = (draw_fb_measure_end_time - draw_fb_measure_start_time) +
@@ -625,7 +650,8 @@ uint32_t gui_fb_render_time_ms(void)
 
 void gui_fb_change(void)
 {
-    fb_change = true;
+    /* The caller names no area, so anything on screen may have changed. */
+    gui_request_full_refresh();
 }
 
 
@@ -653,12 +679,18 @@ void gui_fb_disp(gui_obj_t *root, bool enable_event)
     draw_prepare_start_time = gui_ms_get();
     gui_obj_timer_handler(root);
     obj_draw_prepare(root);
+    obj_dirty_collect(root);
     draw_prepare_end_time = gui_ms_get();
 
-    if (fb_change == true)
+    gui_dirty_region_manager_t *mgr = gui_dirty_region_get_manager();
+    if (mgr->backdrop && mgr->count > 0)
+    {
+        mgr->full_refresh = true;
+    }
+
+    if (mgr->full_refresh || mgr->count > 0)
     {
         gui_fb_draw(root);
-        fb_change = false;
     }
     else
     {

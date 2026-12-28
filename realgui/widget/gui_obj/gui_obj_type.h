@@ -114,6 +114,7 @@ typedef enum
     OBJ_EXTENSION_PROCESS = 2, /* Extend processing after the object and before its children. */
     OBJ_POST_PROCESS      = 4, /* Run once after all framebuffer sections. */
     OBJ_DESTROY           = 5, /* Run before object memory is released. */
+    OBJ_RENDER_RECT       = 6, /* Write the area painted this frame to last_render_rect. */
 } T_OBJ_CB_TYPE;
 
 typedef struct gui_obj_timer
@@ -157,6 +158,8 @@ uint32_t hidden                     :
     uint32_t extension_process_enabled  : 1;
     uint32_t has_subscribe              : 1;
     uint32_t dirty                      : 1;    // widget self-redraw request flag
+    uint32_t has_render_rect_cb         : 1;    // reports its painted area, can be refreshed partially
+    uint32_t last_opacity               : 8;    // painted opacity, see last_render_rect
     uint32_t magic                      : 4;
     gui_event_dsc_t   *event_dsc;
     struct _gui_obj_t **suppress_conflict_obj_list; //chrild obj list that has the same event

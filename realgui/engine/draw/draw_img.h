@@ -110,8 +110,12 @@ void draw_img_load_scale(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode);
 bool draw_img_new_area(draw_img_t *img, gui_rect_t *rect);
 gui_rgb_data_head_t draw_img_get_header(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode);
 uint32_t draw_img_get_pixel_byte(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode);
+/* Decode on the first section drawn in a frame, release on the last one. */
 void draw_img_cache(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path);
 void draw_img_free(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path);
+/* The same without the section check, for callers that keep track themselves. */
+void draw_img_decode(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path);
+void draw_img_decode_free(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path);
 /* Release a decoded image by its header flags (png/jpeg/idu). */
 void draw_img_release_data(void *data);
 bool draw_img_target_area(draw_img_t *image, struct gui_dispdev *dc, gui_rect_t *rect,

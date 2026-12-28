@@ -60,6 +60,7 @@ void gui_fb_disp(gui_obj_t *root, bool enable_event);
 /**
  * @brief this means framebuffer have change, need update framebuffer
  *
+ * Refreshes the whole screen. Use gui_obj_set_dirty() when only one object changed.
  */
 void gui_fb_change(void);
 

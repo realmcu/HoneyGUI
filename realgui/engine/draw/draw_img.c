@@ -218,11 +218,14 @@ bool draw_img_new_area(draw_img_t *img, gui_rect_t *rect)
 
 void draw_img_cache(draw_img_t *image, IMG_SOURCE_MODE_TYPE src_mode, const char *path)
 {
-    gui_dispdev_t *dc = gui_get_dc();
-    if (dc->section_count != 0)
+    if (gui_get_dc()->section_first)
     {
-        return;
+        draw_img_decode(image, src_mode, path);
     }
+}
+
+void draw_img_decode(draw_img_t *image, IMG_SOURCE_MODE_TYPE src_mode, const char *path)
+{
     if (src_mode == IMG_SRC_FILESYS)
     {
         const void *data = gui_vfs_get_file_address(path);
@@ -353,11 +356,14 @@ void draw_img_release_data(void *data)
 
 void draw_img_free(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path)
 {
-    gui_dispdev_t *dc = gui_get_dc();
-    if (dc->section_count != dc->section_total - 1)
+    if (gui_get_dc()->section_last)
     {
-        return;
+        draw_img_decode_free(img, src_mode, path);
     }
+}
+
+void draw_img_decode_free(draw_img_t *img, IMG_SOURCE_MODE_TYPE src_mode, const char *path)
+{
     if (src_mode == IMG_SRC_FILESYS)
     {
         /* Only free if data is not XIP address */

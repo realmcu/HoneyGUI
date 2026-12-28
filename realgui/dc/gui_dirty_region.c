@@ -46,6 +46,11 @@ static bool rects_overlap_or_adjacent(const gui_rect_t *a, const gui_rect_t *b)
              a->y1 > b->y2 + 1);
 }
 
+static bool rect_is_valid(const gui_rect_t *rect)
+{
+    return (rect->x1 <= rect->x2) && (rect->y1 <= rect->y2);
+}
+
 /**
  * @brief Merge two rectangles (compute bounding box)
  *
@@ -99,9 +104,9 @@ bool gui_dirty_region_is_enabled(void)
     return s_dirty_region_enabled;
 }
 
-void gui_dirty_set_region(gui_rect_t *rect)
+void gui_dirty_set_region(const gui_rect_t *rect)
 {
-    if (rect == NULL)
+    if (rect == NULL || g_dirty_mgr.drawing)
     {
         return;
     }
@@ -110,7 +115,6 @@ void gui_dirty_set_region(gui_rect_t *rect)
     if (!s_dirty_region_enabled)
     {
         g_dirty_mgr.full_refresh = true;
-        gui_fb_change();
         return;
     }
 
@@ -121,23 +125,20 @@ void gui_dirty_set_region(gui_rect_t *rect)
         return;
     }
 
-    // 1. Clip to screen bounds
-    if (!clip_rect_to_screen(rect, dc->screen_width, dc->screen_height))
+    // 1. Clip to screen bounds, on a copy: callers pass last_render_rect
+    gui_rect_t clip = *rect;
+    if (!clip_rect_to_screen(&clip, dc->screen_width, dc->screen_height))
     {
-        // Rectangle is completely outside screen, ignore
+        // Rectangle is empty or completely outside screen, ignore
         return;
     }
 
     // 2. Try to merge with existing dirty regions
     for (uint16_t i = 0; i < g_dirty_mgr.count; i++)
     {
-        if (rects_overlap_or_adjacent(rect, &g_dirty_mgr.regions[i]))
+        if (rects_overlap_or_adjacent(&clip, &g_dirty_mgr.regions[i]))
         {
-            // Merge with existing dirty region
-            merge_rects(&g_dirty_mgr.regions[i], rect);
-
-            // Set refresh flag
-            gui_fb_change();
+            merge_rects(&g_dirty_mgr.regions[i], &clip);
             return;
         }
     }
@@ -147,16 +148,12 @@ void gui_dirty_set_region(gui_rect_t *rect)
     {
         // Exceeds maximum count, fall back to full screen refresh
         g_dirty_mgr.full_refresh = true;
-        gui_fb_change();
         return;
     }
 
     // 4. Add as new dirty region
-    g_dirty_mgr.regions[g_dirty_mgr.count] = *rect;
+    g_dirty_mgr.regions[g_dirty_mgr.count] = clip;
     g_dirty_mgr.count++;
-
-    // Set refresh flag
-    gui_fb_change();
 }
 
 gui_dirty_region_manager_t *gui_dirty_region_get_manager(void)
@@ -168,20 +165,85 @@ void gui_dirty_region_clear(void)
 {
     g_dirty_mgr.count = 0;
     g_dirty_mgr.full_refresh = false;
+    g_dirty_mgr.backdrop = false;
+    g_dirty_mgr.drawing = false;
 }
 
 void gui_obj_set_dirty(void *obj)
 {
-    if (obj == NULL)
+    /* Some widgets edit a child while drawing, gui_stream swaps its image source
+     * there. This frame already shows the edit, asking for another would go on
+     * forever. */
+    if (obj == NULL || g_dirty_mgr.drawing)
     {
         return;
     }
     ((gui_obj_t *)obj)->dirty = 1;
-    gui_fb_change();
+}
+
+void gui_obj_track_dirty_region(void *o)
+{
+    gui_obj_t *obj = (gui_obj_t *)o;
+    gui_rect_t last = obj->last_render_rect;
+    gui_rect_t *now = &obj->last_render_rect;
+    /* Not every widget notices that a parent has faded. */
+    bool dirty = obj->dirty || obj->last_opacity != obj->opacity_value;
+
+    obj->dirty = 0;
+    obj->last_opacity = obj->opacity_value;
+    if (!obj->active)
+    {
+        *now = (gui_rect_t) {0, 0, -1, -1};
+    }
+    else if (obj->has_render_rect_cb)
+    {
+        obj->obj_cb(obj, OBJ_RENDER_RECT);
+    }
+    else
+    {
+        int16_t x, y, w, h;
+        gui_obj_get_area(obj, &x, &y, &w, &h);
+        *now = (gui_rect_t) {x, y, x + w - 1, y + h - 1};
+    }
+
+    if (obj->active && obj->extension_process_enabled)
+    {
+        gui_dirty_region_use_backdrop();
+    }
+
+    bool same = memcmp(&last, now, sizeof(last)) == 0;
+    if (same && (!dirty || !rect_is_valid(now)))
+    {
+        return;
+    }
+
+    if (obj->has_render_rect_cb)
+    {
+        gui_dirty_set_region(&last);
+        gui_dirty_set_region(now);
+    }
+    else if (obj->has_process_cb || obj->extension_process_enabled)
+    {
+        gui_request_full_refresh(); /* Not migrated: what it paints is unknown. */
+    }
+    else if (rect_is_valid(&last) && rect_is_valid(now) &&
+             ((last.x2 - last.x1) != (now->x2 - now->x1) || (last.y2 - last.y1) != (now->y2 - now->y1)))
+    {
+        /* A pure container paints nothing and its children are tracked one by
+         * one, but its size may clip them. */
+        gui_request_full_refresh();
+    }
+}
+
+void gui_dirty_region_use_backdrop(void)
+{
+    g_dirty_mgr.backdrop = true;
 }
 
 void gui_request_full_refresh(void)
 {
-    g_dirty_mgr.full_refresh = true;
-    gui_fb_change();
+    if (!g_dirty_mgr.drawing)
+    {
+        g_dirty_mgr.full_refresh = true;
+    }
 }

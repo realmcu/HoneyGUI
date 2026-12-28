@@ -478,7 +478,7 @@ static void gui_soccer_draw_cb_ftl(gui_obj_t *obj)
             if (matrix_is_full_rank(&draw_img->matrix))
             {
                 draw_img_t *image = draw_img;
-                if (dc->section_count == 0)
+                if (dc->section_first)
                 {
 
 
@@ -509,7 +509,7 @@ static void gui_soccer_draw_cb_ftl(gui_obj_t *obj)
 
                 }
                 gui_acc_blit_to_dc(draw_img, dc, NULL);
-                if (!(dc->section_count != dc->section_total - 1))
+                if (dc->section_last)
                 {
                     gui_free(image->data);
                 }

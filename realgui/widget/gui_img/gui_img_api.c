@@ -124,6 +124,9 @@ void gui_img_tree_convert_to_img(gui_obj_t *obj, gui_matrix_t *matrix, uint8_t *
     memcpy(obj->matrix, matrix_bak, sizeof(gui_matrix_t));
     gui_free(dc_bak);
     gui_free(matrix_bak);
+
+    /* The pass above consumed the changes meant for the LCD. */
+    gui_fb_change();
 }
 
 uint8_t *gui_rle_solid_color_create(uint16_t width, uint16_t height, gui_color_t color)
