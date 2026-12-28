@@ -47,7 +47,8 @@ static void gui_lite3d_draw(gui_obj_t *obj)
     gui_lite3d_t *this = (gui_lite3d_t *)obj;
 
     l3_set_target_canvas(this->model, dc->section.x1, dc->section.y1,
-                         dc->fb_width, dc->fb_height, 16/*LITE_RGB565*/, dc->frame_buf);
+                         dc->section.x2 - dc->section.x1 + 1, dc->section.y2 - dc->section.y1 + 1,
+                         16/*LITE_RGB565*/, dc->frame_buf);
 
     if (this->cache_need_clean)
     {

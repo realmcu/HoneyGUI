@@ -580,7 +580,7 @@ void font_ttf_draw_bitmap_classic(gui_text_t *text, uint8_t *buf,
     draw_font_t render_font =
     {
         .target_buf = dc->frame_buf,
-        .target_buf_stride = dc->fb_width * (dc->bit_depth >> 3),
+        .target_buf_stride = (dc->section.x2 - dc->section.x1 + 1) * (dc->bit_depth >> 3),
         .color = outcolor,
         .blend_mode = text->font_blend_mode,
         .target_rect = {

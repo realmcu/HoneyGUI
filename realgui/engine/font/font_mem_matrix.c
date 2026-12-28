@@ -106,15 +106,15 @@ static void rtk_draw_unicode_matrix(mem_char_t *chr, gui_color_t color, uint8_t 
                         alpha = alpha & 0x03;
                         alpha = alpha_list[alpha];
                         alpha = color.color.rgba.a * alpha / 0xff;
-                        color_back[0] = writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1];
-                        color_back[1] = writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1];
-                        color_back[2] = writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1];
-                        writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1] = (color.color.rgba.b * alpha + color_back[2] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1] = (color.color.rgba.g * alpha + color_back[1] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1] = (color.color.rgba.r * alpha + color_back[0] *
-                                                                                (0xff - alpha)) / 0xff;
+                        color_back[0] = writebuf[(write_off + j - dc->section.x1) * 3 + 2];
+                        color_back[1] = writebuf[(write_off + j - dc->section.x1) * 3 + 1];
+                        color_back[2] = writebuf[(write_off + j - dc->section.x1) * 3 + 0];
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 0] = (color.color.rgba.b * alpha + color_back[2] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 1] = (color.color.rgba.g * alpha + color_back[1] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 2] = (color.color.rgba.r * alpha + color_back[0] *
+                                                                              (0xff - alpha)) / 0xff;
                     }
                 }
             }
@@ -206,15 +206,15 @@ static void rtk_draw_unicode_matrix(mem_char_t *chr, gui_color_t color, uint8_t 
                         alpha = alpha & 0x0f;
                         alpha = alpha_list[alpha];
                         alpha = color.color.rgba.a * alpha / 0xff;
-                        color_back[0] = writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1];
-                        color_back[1] = writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1];
-                        color_back[2] = writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1];
-                        writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1] = (color.color.rgba.b * alpha + color_back[2] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1] = (color.color.rgba.g * alpha + color_back[1] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1] = (color.color.rgba.r * alpha + color_back[0] *
-                                                                                (0xff - alpha)) / 0xff;
+                        color_back[0] = writebuf[(write_off + j - dc->section.x1) * 3 + 2];
+                        color_back[1] = writebuf[(write_off + j - dc->section.x1) * 3 + 1];
+                        color_back[2] = writebuf[(write_off + j - dc->section.x1) * 3 + 0];
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 0] = (color.color.rgba.b * alpha + color_back[2] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 1] = (color.color.rgba.g * alpha + color_back[1] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 2] = (color.color.rgba.r * alpha + color_back[0] *
+                                                                              (0xff - alpha)) / 0xff;
                     }
                 }
             }
@@ -288,15 +288,15 @@ static void rtk_draw_unicode_matrix(mem_char_t *chr, gui_color_t color, uint8_t 
                     if (alpha != 0)
                     {
                         alpha = color.color.rgba.a * alpha / 0xff;
-                        color_back[0] = writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1];
-                        color_back[1] = writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1];
-                        color_back[2] = writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1];
-                        writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1] = (color.color.rgba.b * alpha + color_back[2] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1] = (color.color.rgba.g * alpha + color_back[1] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1] = (color.color.rgba.r * alpha + color_back[0] *
-                                                                                (0xff - alpha)) / 0xff;
+                        color_back[0] = writebuf[(write_off + j - dc->section.x1) * 3 + 2];
+                        color_back[1] = writebuf[(write_off + j - dc->section.x1) * 3 + 1];
+                        color_back[2] = writebuf[(write_off + j - dc->section.x1) * 3 + 0];
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 0] = (color.color.rgba.b * alpha + color_back[2] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 1] = (color.color.rgba.g * alpha + color_back[1] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 2] = (color.color.rgba.r * alpha + color_back[0] *
+                                                                              (0xff - alpha)) / 0xff;
                     }
                 }
             }
@@ -358,15 +358,15 @@ static void rtk_draw_unicode_matrix(mem_char_t *chr, gui_color_t color, uint8_t 
                     uint8_t old_x = (j - font_x) / scale;
                     if ((dots[old_y * (font_w / ppb) + old_x / ppb] >> (old_x % ppb)) & 0x01)
                     {
-                        color_back[0] = writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1];
-                        color_back[1] = writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1];
-                        color_back[2] = writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1];
-                        writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1] = (color.color.rgba.b * alpha + color_back[2] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1] = (color.color.rgba.g * alpha + color_back[1] *
-                                                                                (0xff - alpha)) / 0xff;
-                        writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1] = (color.color.rgba.r * alpha + color_back[0] *
-                                                                                (0xff - alpha)) / 0xff;
+                        color_back[0] = writebuf[(write_off + j - dc->section.x1) * 3 + 2];
+                        color_back[1] = writebuf[(write_off + j - dc->section.x1) * 3 + 1];
+                        color_back[2] = writebuf[(write_off + j - dc->section.x1) * 3 + 0];
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 0] = (color.color.rgba.b * alpha + color_back[2] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 1] = (color.color.rgba.g * alpha + color_back[1] *
+                                                                              (0xff - alpha)) / 0xff;
+                        writebuf[(write_off + j - dc->section.x1) * 3 + 2] = (color.color.rgba.r * alpha + color_back[0] *
+                                                                              (0xff - alpha)) / 0xff;
                     }
                 }
             }

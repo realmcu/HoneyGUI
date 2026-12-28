@@ -76,16 +76,18 @@ static void gui_canvas_widget_nanovg_draw_cb(gui_obj_t *obj)
                                          enum     NVGtexture format,
                                          uint8_t *data);
         extern void nvgDeleteAGGE(NVGcontext * ctx);
+        int section_w = dc->section.x2 - dc->section.x1 + 1;
+        int section_h = dc->section.y2 - dc->section.y1 + 1;
 
-        vg = nvgCreateAGGE(dc->fb_width, dc->fb_height, dc->fb_width * (dc->bit_depth >> 3),
+        vg = nvgCreateAGGE(section_w, section_h, section_w * (dc->bit_depth >> 3),
                            (dc->bit_depth >> 3) == 2 ? NVG_TEXTURE_BGR565 : NVG_TEXTURE_BGRA, dc->frame_buf);
-        nvgBeginFrame(vg, dc->fb_width, dc->fb_height, 1);
+        nvgBeginFrame(vg, section_w, section_h, 1);
 
         this->vg = vg;
 
-        nvgScissor(vg, 0, 0, dc->fb_width, dc->fb_height);
+        nvgScissor(vg, 0, 0, section_w, section_h);
         nvgResetTransform(vg);
-        nvgTranslate(vg, 0, - (float)dc->fb_height * (float)dc->section_count);
+        nvgTranslate(vg, -(float)dc->section.x1, -(float)dc->section.y1);
         nvgTransformxyz(vg, \
                         obj->matrix->m[0][0], obj->matrix->m[1][0], obj->matrix->m[0][1],
                         obj->matrix->m[1][1], obj->matrix->m[0][2], obj->matrix->m[1][2],
@@ -95,6 +97,7 @@ static void gui_canvas_widget_nanovg_draw_cb(gui_obj_t *obj)
 
         nvgEndFrame(vg);
         nvgDeleteAGGE(vg);
+        this->vg = NULL; /* Dead now, and its address would keep changing the checksum. */
         dc->cache_need_clean = true;
     }
 }

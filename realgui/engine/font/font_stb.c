@@ -210,18 +210,18 @@ static void font_stb_draw_bitmap(gui_text_t *text, FONT_STB_SCREEN *stb_screen,
                 if (alpha != 0)
                 {
                     alpha = text->color.color.rgba.a * alpha / 0xff;
-                    color_back[0] = writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1];
-                    color_back[1] = writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1];
-                    color_back[2] = writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1];
-                    writebuf[write_off * 3 + j * 3 + 0 - dc->section.x1] = (text->color.color.rgba.b * alpha +
-                                                                            color_back[2] *
-                                                                            (0xff - alpha)) / 0xff;
-                    writebuf[write_off * 3 + j * 3 + 1 - dc->section.x1] = (text->color.color.rgba.g * alpha +
-                                                                            color_back[1] *
-                                                                            (0xff - alpha)) / 0xff;
-                    writebuf[write_off * 3 + j * 3 + 2 - dc->section.x1] = (text->color.color.rgba.r * alpha +
-                                                                            color_back[0] *
-                                                                            (0xff - alpha)) / 0xff;
+                    color_back[0] = writebuf[(write_off + j - dc->section.x1) * 3 + 2];
+                    color_back[1] = writebuf[(write_off + j - dc->section.x1) * 3 + 1];
+                    color_back[2] = writebuf[(write_off + j - dc->section.x1) * 3 + 0];
+                    writebuf[(write_off + j - dc->section.x1) * 3 + 0] = (text->color.color.rgba.b * alpha +
+                                                                          color_back[2] *
+                                                                          (0xff - alpha)) / 0xff;
+                    writebuf[(write_off + j - dc->section.x1) * 3 + 1] = (text->color.color.rgba.g * alpha +
+                                                                          color_back[1] *
+                                                                          (0xff - alpha)) / 0xff;
+                    writebuf[(write_off + j - dc->section.x1) * 3 + 2] = (text->color.color.rgba.r * alpha +
+                                                                          color_back[0] *
+                                                                          (0xff - alpha)) / 0xff;
                 }
             }
         }
@@ -377,13 +377,15 @@ static void stb_draw_vg(gui_text_t *text,
                                      enum     NVGtexture format,
                                      uint8_t *data);
 
-    vg = nvgCreateAGGE(dc->fb_width, dc->fb_height, dc->fb_width * (dc->bit_depth >> 3),
+    int section_w = dc->section.x2 - dc->section.x1 + 1;
+    int section_h = dc->section.y2 - dc->section.y1 + 1;
+    vg = nvgCreateAGGE(section_w, section_h, section_w * (dc->bit_depth >> 3),
                        (dc->bit_depth >> 3) == 2 ? NVG_TEXTURE_BGR565 : NVG_TEXTURE_BGRA, dc->frame_buf);
-    nvgBeginFrame(vg, dc->fb_width, dc->fb_height, 1);
+    nvgBeginFrame(vg, section_w, section_h, 1);
 
-    nvgScissor(vg, 0, 0, dc->fb_width, dc->fb_height);
+    nvgScissor(vg, 0, 0, section_w, section_h);
     nvgResetTransform(vg);
-    nvgTranslate(vg, 0, - (float)dc->fb_height * (float)dc->section_count);
+    nvgTranslate(vg, -(float)dc->section.x1, -(float)dc->section.y1);
     nvgTransform(vg, text->base.matrix->m[0][0], text->base.matrix->m[1][0], text->base.matrix->m[0][1],
                  text->base.matrix->m[1][1], text->base.matrix->m[0][2], text->base.matrix->m[1][2]);
 

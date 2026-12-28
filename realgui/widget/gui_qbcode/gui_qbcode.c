@@ -58,8 +58,8 @@ static void gui_qrcode_draw(gui_qbcode_t *qbcode, gui_rect_t *rect)
     int qbcode_y = rect->y1 ;
     int qbcode_w = (rect->x2 - rect->x1) ;
     int qbcode_h = (rect->y2 - rect->y1);
-    int x_start = _UI_MAX(qbcode_x, 0);
-    int x_end = _UI_MIN(qbcode_x + qbcode_w, dc->fb_width);
+    int x_start = _UI_MAX(qbcode_x, dc->section.x1);
+    int x_end = _UI_MIN(qbcode_x + qbcode_w, dc->section.x2 + 1);
     int y_start = _UI_MAX(dc->section.y1, qbcode_y);
     int y_end = _UI_MIN(dc->section.y2, qbcode_y + qbcode_h) + 1;
 
@@ -78,7 +78,8 @@ static void gui_qrcode_draw(gui_qbcode_t *qbcode, gui_rect_t *rect)
     {
         int16_t findey = (i - qbcode_y) * (qbcode_size + (qbcode_border_size + qbcode_border_size)) /
                          qbcode_h - qbcode_border_size;
-        int write_off = (i - dc->section.y1) * (dc->section.x2 - dc->section.x1 + 1) ;
+        int write_off = (i - dc->section.y1) * (dc->section.x2 - dc->section.x1 + 1) -
+                        dc->section.x1;
         if ((findey < 0) || (findey >= qbcode_size))
         {
             memset(&writebuf[write_off + x_start], 0xff, line_width);
@@ -119,8 +120,8 @@ static void gui_barcode_draw(gui_qbcode_t *barcode, gui_rect_t *rect)
     int qbcode_w = (rect->x2 - rect->x1) ;
     int qbcode_h = (rect->y2 - rect->y1);
 
-    int x_start = _UI_MAX(qbcode_x, 0);
-    int x_end = _UI_MIN(qbcode_x + qbcode_w, dc->fb_width);
+    int x_start = _UI_MAX(qbcode_x, dc->section.x1);
+    int x_end = _UI_MIN(qbcode_x + qbcode_w, dc->section.x2 + 1);
     int y_start = _UI_MAX(dc->section.y1, qbcode_y);
     int y_end = _UI_MIN(dc->section.y2, qbcode_y + qbcode_h) + 1;
 
@@ -138,7 +139,8 @@ static void gui_barcode_draw(gui_qbcode_t *barcode, gui_rect_t *rect)
     for (int i = y_start; i < y_end; i++)
     {
         int16_t findy = (i - qbcode_y);
-        int write_off = (i - dc->section.y1) * (dc->section.x2 - dc->section.x1 + 1);
+        int write_off = (i - dc->section.y1) * (dc->section.x2 - dc->section.x1 + 1) -
+                        dc->section.x1;
 
         if ((findy < qbcode_border_size) || (findy >= (qbcode_h - qbcode_border_size)))
         {

@@ -2209,7 +2209,7 @@ static void rtk_draw_unicode(mem_char_t *chr, gui_color_t color, uint8_t render_
         .render_mode = render_mode,
         .blend_mode = blend_mode,
         .target_buf = dc->frame_buf,
-        .target_buf_stride = dc->fb_width * dc->bit_depth / 8,
+        .target_buf_stride = (dc->section.x2 - dc->section.x1 + 1) * dc->bit_depth / 8,
         .clip_rect = {
             .x1 = x_start,
             .y1 = y_start,
