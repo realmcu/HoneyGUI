@@ -75,24 +75,20 @@ extern "C" {
         {                                                                                                   \
             float deltaX = m01 * i + m02;   \
             float deltaY = m11 * i + m12;   \
-            float X = m00 * x_start + deltaX;   \
-            float Y = m10 * x_start + deltaY;   \
             int write_off = (i - y1) * (x2 - x1 + 1) - x1;                                               \
             \
             for (int32_t j = x_start; j <= x_end; j++)                                                      \
             {                                                                                               \
+                float X = m00 * j + deltaX;   \
+                float Y = m10 * j + deltaY;   \
                 int x = (int)X; /*roundf(X);*/    \
                 int y = (int)Y; /*roundf(Y);*/    \
                 if ((x >= source_w) || (x < 0) || (y < 0) || (y >= source_h))                   \
                 {                                                                               \
-                    X += m00;   \
-                    Y += m10;   \
                     continue;   \
                 }   \
                 int write_offset = write_off + j;                                                           \
                 int read_offset = y * source_w + x;                                                   \
-                X += m00; \
-                Y += m10; \
                 PIXEL_TYPE *pixel = (PIXEL_TYPE *)(uintptr_t)image_base + read_offset;               \
                 PIXEL_ACTION;                                                                               \
             }                                                                                               \
@@ -109,27 +105,21 @@ extern "C" {
             float deltaX = m01 * i + m02;   \
             float deltaY = m11 * i + m12;   \
             float deltaZ = m21 * i + m22;   \
-            float X = m00 * x_start + deltaX;   \
-            float Y = m10 * x_start + deltaY;   \
-            float Z = m20 * x_start + deltaZ;   \
             int write_off = (i - y1) * (x2 - x1 + 1) - x1;                                               \
             \
             for (int32_t j = x_start; j <= x_end; j++)                                                      \
             {                                                                                               \
+                float X = m00 * j + deltaX;   \
+                float Y = m10 * j + deltaY;   \
+                float Z = m20 * j + deltaZ;   \
                 int x = (int)(X / Z); /*roundf(X / Z);*/    \
                 int y = (int)(Y / Z); /*roundf(Y / Z);*/    \
                 if ((x >= source_w) || (x < 0) || (y < 0) || (y >= source_h))                   \
                 {                                                                               \
-                    X += m00;   \
-                    Y += m10;   \
-                    Z += m20;   \
                     continue;   \
                 }   \
                 int write_offset = write_off + j;                                                           \
                 int read_offset = y * source_w + x;                                                   \
-                X += m00; \
-                Y += m10; \
-                Z += m20; \
                 PIXEL_TYPE *pixel = (PIXEL_TYPE *)(uintptr_t)image_base + read_offset;               \
                 PIXEL_ACTION;                                                                               \
             }                                                                                               \
@@ -142,16 +132,14 @@ extern "C" {
         {                                                                                                   \
             float deltaX = m01 * i + m02;   \
             float deltaY = m11 * i + m12;   \
-            float X = m00 * x_start + deltaX;  \
-            float Y = m10 * x_start + deltaY;  \
             int write_off = (i - y1) * (x2 - x1 + 1) - x1;                                               \
             \
             for (int32_t j = x_start; j <= x_end; j++)                                                      \
             {                 \
+                float X = m00 * j + deltaX;   \
+                float Y = m10 * j + deltaY;   \
                 if (!(X > -1.0f && Y > -1.0f && X < (float)source_w && Y < (float)source_h))   \
                 { \
-                    X += m00; \
-                    Y += m10; \
                     continue; \
                 } \
                 int x = floorf(X);   \
@@ -194,8 +182,6 @@ extern "C" {
                     pixel_11 = (PIXEL_TYPE *)(uintptr_t)image_base + (y + 1) * source_w + x + 1;           \
                 } \
                 PIXEL_ACTION;                                                                               \
-                X += m00; \
-                Y += m10; \
             }                                                                                               \
         }                                                                                                   \
     } while(0)
@@ -206,18 +192,16 @@ extern "C" {
         {                                                                                                   \
             float deltaX = m01 * i + m02;   \
             float deltaY = m11 * i + m12;   \
-            float X = m00 * x_start + deltaX;  \
-            float Y = m10 * x_start + deltaY;  \
             int write_off = (i - y1) * (x2 - x1 + 1) - x1;                                               \
             \
             for (int32_t j = x_start; j <= x_end; j++)                                                      \
             {                 \
+                float X = m00 * j + deltaX;   \
+                float Y = m10 * j + deltaY;   \
                 int x = (X >= 0) ? (int)X : (int)(X - 1);   \
                 int y = (int)(Y);   \
                 if ((uint32_t)x >= (uint16_t)source_w || (uint32_t)y >= (uint16_t)source_h)   \
                 { \
-                    X += m00; \
-                    Y += m10; \
                     continue; \
                 } \
                 float xRatio = X - (float)x;  GUI_UNUSED(xRatio);\
@@ -233,8 +217,6 @@ extern "C" {
                     pixel_01 = (PIXEL_TYPE *)(uintptr_t)image_base + image_offset + 1; \
                 } \
                 PIXEL_ACTION;                                                                               \
-                X += m00; \
-                Y += m10; \
             }                                                                                               \
         }                                                                                                   \
     } while(0)
