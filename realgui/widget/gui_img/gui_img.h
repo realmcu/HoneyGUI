@@ -62,8 +62,8 @@ typedef struct gui_img
     uint32_t high_quality     : 1;        /* High quality rendering flag. */
     uint32_t need_clip        : 1;        /* Clipping flag. */
     uint32_t free_on_destroy  : 1;        /* Free src_data on destroy if true. */
-    uint8_t checksum;                  /* Checksum for change detection. */
     uint8_t animate_array_length;      /* Animation array length. */
+    uint32_t checksum;                 /* Hash of everything that decides the pixels. */
 } gui_img_t;
 
 
@@ -111,6 +111,9 @@ void gui_img_refresh_size(gui_img_t *_this);
 
 /**
  * @brief Refresh the image draw data.
+ *
+ * Call it after changing the pixels of the source buffer in place. The widget only
+ * sees that the pointer is the same and would not redraw the image otherwise.
  *
  * @param _this Image widget pointer.
  */

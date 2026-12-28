@@ -62,9 +62,67 @@ static void gui_img_release_decoded_cache(gui_img_t *img)
     }
 }
 
+/* Free what gui_img_draw_cb() decoded for the current frame only. */
+static void gui_img_release_frame_decode(gui_img_t *img)
+{
+    draw_img_t *draw_img = img->draw_img;
+
+    if (draw_img != NULL && draw_img->data != NULL && draw_img->data != img->src_data &&
+        draw_img->data != img->decoded_cache)
+    {
+        draw_img_decode_free(draw_img, (IMG_SOURCE_MODE_TYPE)img->storage_type, img->src_data);
+        draw_img->data = img->src_data;
+    }
+}
+
+static uint32_t gui_img_hash(uint32_t hash, const void *data, size_t len)
+{
+    const uint8_t *p = data;
+
+    while (len--)
+    {
+        hash = (hash ^ *p++) * 16777619u; /* FNV-1a */
+    }
+    return hash;
+}
+
+/* Hash what the blit reads instead of the whole struct: the final matrix also
+ * carries the moves of every parent, and pointers renewed each frame stay out. */
+static uint32_t gui_img_calc_checksum(gui_img_t *_this)
+{
+    const draw_img_t *img = _this->draw_img;
+    uintptr_t src = (uintptr_t)_this->src_data;
+    uint32_t attr[] =
+    {
+        img->opacity_value, _this->blend_mode, _this->high_quality,
+        _this->fg_color_set, _this->bg_color_fix, _this->storage_type,
+    };
+    uint32_t hash = 2166136261u;
+
+    hash = gui_img_hash(hash, &img->matrix, sizeof(img->matrix));
+    hash = gui_img_hash(hash, attr, sizeof(attr));
+    hash = gui_img_hash(hash, &src, sizeof(src));
+    if (_this->need_clip)
+    {
+        gui_rect_t clip = {0};
+        gui_obj_get_clip_rect(GUI_BASE(_this)->parent, &clip);
+        hash = gui_img_hash(hash, &clip, sizeof(clip));
+    }
+    return hash;
+}
+
+static void gui_img_render_rect(gui_obj_t *obj)
+{
+    const draw_img_t *img = ((gui_img_t *)obj)->draw_img;
+
+    obj->last_render_rect.x1 = img->img_target_x;
+    obj->last_render_rect.y1 = img->img_target_y;
+    obj->last_render_rect.x2 = _UI_MIN(img->img_target_x + img->img_target_w - 1, INT16_MAX);
+    obj->last_render_rect.y2 = _UI_MIN(img->img_target_y + img->img_target_h - 1, INT16_MAX);
+}
+
 static void gui_img_prepare(gui_obj_t *obj)
 {
-    uint8_t last;
     gui_img_t *_this;
     touch_info_t *tp;
     GUI_UNUSED(tp);
@@ -124,13 +182,16 @@ static void gui_img_prepare(gui_obj_t *obj)
     draw_img_new_area(_this->draw_img, NULL);
 
 
-    last = _this->checksum;
-    _this->checksum = 0;
-    _this->checksum = gui_obj_checksum(0, (uint8_t *)_this, sizeof(gui_img_t));
-
-    if (last != _this->checksum)
+    uint32_t checksum = gui_img_calc_checksum(_this);
+    if (checksum != _this->checksum)
     {
-        gui_fb_change();
+        _this->checksum = checksum;
+        gui_obj_set_dirty(obj);
+    }
+
+    if (_this->blend_mode == IMG_A8_BLUR)
+    {
+        gui_dirty_region_use_backdrop();
     }
 }
 
@@ -157,9 +218,23 @@ static void gui_img_draw_cb(gui_obj_t *obj)
         return;
     }
 
+    gui_rect_t clip = {0};
+    gui_rect_t *clip_rect = NULL;
+    int32_t x_start, x_end, y_start, y_end;
+
+    if (_this->need_clip)
+    {
+        gui_obj_get_clip_rect(obj->parent, &clip);
+        clip_rect = &clip;
+    }
+    if (!draw_img_target_area(_this->draw_img, dc, clip_rect, &x_start, &x_end, &y_start, &y_end))
+    {
+        return; /* Not in this section, so do not decode for it either. */
+    }
+
     /* Decode once and keep the result across frames (MEMADDR, uncompressed).
-     * Images that are not cacheable keep the legacy decode/free-per-frame path. */
-    bool transient_decode = false;
+     * Other images are decoded in the first section they appear in and freed by
+     * gui_img_end(). */
     if (_this->decoded_cache != NULL &&
         _this->draw_img->data != _this->decoded_cache)
     {
@@ -168,10 +243,14 @@ static void gui_img_draw_cb(gui_obj_t *obj)
          * source, so drop it and decode the new source below. */
         gui_img_release_decoded_cache(_this);
     }
-    if (_this->decoded_cache == NULL)
+    if (_this->draw_img->data == NULL)
     {
-        draw_img_cache(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type,
-                       _this->src_data);
+        return; /* Decoding already failed in an earlier section. */
+    }
+    if (_this->decoded_cache == NULL && _this->draw_img->data == _this->src_data)
+    {
+        draw_img_decode(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type,
+                        _this->src_data);
         if (_this->draw_img->data == NULL)
         {
             /* Decoder failed (gui_acc_jpeg_load/gui_acc_png_load returned
@@ -179,9 +258,9 @@ static void gui_img_draw_cb(gui_obj_t *obj)
              * cacheable test below. */
             return;
         }
+#if defined(CONFIG_GUI_IMG_DECODE_CACHE)
         if (_this->draw_img->data != _this->src_data)
         {
-#if defined(CONFIG_GUI_IMG_DECODE_CACHE)
             /* JPEG/PNG loaders return the decoded width/height through out
              * parameters and their buffers do not carry a reliable header, so
              * only cache the raw/IDU-decoded output. */
@@ -198,38 +277,12 @@ static void gui_img_draw_cb(gui_obj_t *obj)
                 _this->decoded_cache_w = _this->draw_img->img_w;
                 _this->decoded_cache_h = _this->draw_img->img_h;
             }
-            else
-            {
-                transient_decode = true;
-            }
-#else
-            transient_decode = true;
-#endif
         }
+#endif
     }
 
     GUI_ASSERT(_this->draw_img->data != NULL);
-    if (_this->need_clip)
-    {
-        gui_rect_t rect = {0};
-        gui_obj_get_clip_rect(obj->parent, &rect);
-        gui_acc_blit_to_dc(_this->draw_img, dc, &rect);
-    }
-    else
-    {
-        // gui_rect_t rect = {0};
-        // gui_obj_get_clip_rect(obj, &rect);
-        // gui_acc_blit_to_dc(_this->draw_img, dc, &rect);
-        gui_acc_blit_to_dc(_this->draw_img, dc, NULL);
-    }
-
-    /* Only the non-cacheable / cache-disabled path still owns a per-frame decode. */
-    if (transient_decode)
-    {
-        draw_img_free(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type,
-                      _this->src_data);
-    }
-
+    gui_acc_blit_to_dc(_this->draw_img, dc, clip_rect);
 }
 /**
  * @brief Cleans up resources associated with the GUI image.
@@ -252,6 +305,7 @@ static void gui_img_end(gui_obj_t *obj)
         {
             draw_img_acc_end_cb(_this->draw_img);
         }
+        gui_img_release_frame_decode(_this);
         gui_free(_this->draw_img);
         _this->draw_img = NULL;
     }
@@ -349,6 +403,12 @@ static void gui_img_cb(gui_obj_t *obj, T_OBJ_CB_TYPE cb_type)
             }
             break;
 
+        case OBJ_RENDER_RECT:
+            {
+                gui_img_render_rect(obj);
+            }
+            break;
+
         default:
             break;
         }
@@ -391,6 +451,7 @@ static void gui_img_ctor(gui_img_t            *_this,
     obj->has_process_cb = true;
     obj->has_post_process_cb = true;
     obj->has_destroy_cb = true;
+    obj->has_render_rect_cb = true;
     obj->type = IMAGE_FROM_MEM;
 
     _this->src_data = (void *)path;
@@ -644,9 +705,14 @@ void gui_img_refresh_draw_data(gui_img_t  *this)
     GUI_ASSERT(GUI_BASE(this)->type == IMAGE_FROM_MEM);
     GUI_ASSERT(this->src_data != NULL);
 
+    gui_img_release_frame_decode(this);
     gui_img_release_decoded_cache(this);
 
-    this->draw_img->data = this->src_data;
+    if (this->draw_img != NULL)
+    {
+        this->draw_img->data = this->src_data;
+    }
+    gui_obj_set_dirty(this);
 }
 
 void gui_img_set_mode(gui_img_t *_this, BLEND_MODE_TYPE mode)
@@ -741,6 +807,7 @@ void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t st
     }
 
     /* The new source is valid. Drop the old cache and owned source. */
+    gui_img_release_frame_decode(_this);
     gui_img_release_decoded_cache(_this);
     if (_this->free_on_destroy && _this->src_data != NULL)
     {
@@ -759,12 +826,12 @@ void gui_img_set_src(gui_img_t  *_this, const uint8_t *file_pointer, uint32_t st
         _this->draw_img->data = _this->src_data;
         draw_img_load_scale(_this->draw_img, (IMG_SOURCE_MODE_TYPE)_this->storage_type);
         draw_img_new_area(_this->draw_img, NULL);
+        _this->checksum = gui_img_calc_checksum(_this);
     }
 
-    /* Unconditional: the whole-struct checksum in gui_img_prepare() misses a
-     * swap that lands on a reused heap address. */
-    gui_fb_change();
-
+    /* Unconditional: the checksum in gui_img_prepare() misses a swap that lands
+     * on a reused heap address. */
+    gui_obj_set_dirty(_this);
 }
 
 const uint8_t *gui_img_get_image_data(gui_img_t  *_this)
