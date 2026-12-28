@@ -105,6 +105,14 @@ void gui_display_off(void)
     }
 }
 
+void gui_display_set_brightness(uint8_t percent)
+{
+    if (dc != NULL && dc->lcd_set_brightness)
+    {
+        dc->lcd_set_brightness(percent);
+    }
+}
+
 void gui_display_init(void)
 {
     gui_log("gui_display_init \n");

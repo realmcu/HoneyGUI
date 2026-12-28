@@ -75,6 +75,7 @@ typedef struct gui_dispdev
     void (*lcd_init)(void);
     void (*lcd_power_on)(void);
     void (*lcd_power_off)(void);
+    void (*lcd_set_brightness)(uint8_t percent);
     void (*lcd_draw_sync)(void);
     uint8_t *lcd_gram;
     uint32_t frame_count;
