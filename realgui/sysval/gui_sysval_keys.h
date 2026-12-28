@@ -116,6 +116,31 @@ extern "C" {
 #define GUI_SYSVAL_KEY_SYSTEM_LANGUAGE "system/language"
 
 /**
+ * Preferred unit for showing distances and heights. Values published by other
+ * keys stay metric; the UI converts.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_STR
+ * Encoding: "metric" or "imperial"
+ */
+#define GUI_SYSVAL_KEY_SYSTEM_UNIT_DISTANCE "system/unit/distance"
+
+/**
+ * Preferred unit for showing body weight. Values published by other keys stay
+ * metric; the UI converts.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_STR
+ * Encoding: "kg" or "lb"
+ */
+#define GUI_SYSVAL_KEY_SYSTEM_UNIT_WEIGHT "system/unit/weight"
+
+#define GUI_SYSVAL_UNIT_METRIC "metric"
+#define GUI_SYSVAL_UNIT_IMPERIAL "imperial"
+#define GUI_SYSVAL_UNIT_KG "kg"
+#define GUI_SYSVAL_UNIT_LB "lb"
+
+/**
  * Do-not-disturb enable state. Which calls, alarms and notifications it
  * silences is platform-defined.
  *
@@ -365,6 +390,68 @@ extern "C" {
 
 
 /*============================================================================*
+ *                         User profile
+ *============================================================================*/
+
+/*
+ * The body profile the platform's activity algorithms are using. A platform
+ * reports its default profile until the user's own one has arrived.
+ */
+
+/**
+ * Body height.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: > 0
+ * Unit: Millimetres
+ */
+#define GUI_SYSVAL_KEY_USER_PROFILE_HEIGHT "user/profile/height"
+
+/**
+ * Body weight.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: > 0
+ * Unit: Tenths of a kilogram
+ */
+#define GUI_SYSVAL_KEY_USER_PROFILE_WEIGHT "user/profile/weight"
+
+/**
+ * Age.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: > 0
+ * Unit: Years
+ */
+#define GUI_SYSVAL_KEY_USER_PROFILE_AGE "user/profile/age"
+
+/**
+ * Sex, as used by the activity algorithms.
+ *
+ * Access: Read/write where the platform allows it
+ * Type: GUI_SYSVAL_TYPE_STR
+ * Encoding: "male" or "female"
+ */
+#define GUI_SYSVAL_KEY_USER_PROFILE_SEX "user/profile/sex"
+
+#define GUI_SYSVAL_PROFILE_SEX_MALE "male"
+#define GUI_SYSVAL_PROFILE_SEX_FEMALE "female"
+
+/**
+ * Version of the profile above.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: >= 0. 0 while the default profile is in use; changes whenever the
+ * profile does.
+ */
+#define GUI_SYSVAL_KEY_USER_PROFILE_REVISION "user/profile/revision"
+
+
+/*============================================================================*
  *                         Health
  *============================================================================*/
 
@@ -422,6 +509,38 @@ extern "C" {
  */
 #define GUI_SYSVAL_KEY_HEALTH_PEDOMETER_CALORIE_TARGET \
     "health/pedometer/calorie_target"
+
+/**
+ * How long ago the daily pedometer totals were last current: 0 while the
+ * platform is counting, growing while it is not.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_INT
+ * Range: >= 0
+ * Unit: Seconds
+ */
+#define GUI_SYSVAL_KEY_HEALTH_PEDOMETER_AGE "health/pedometer/age"
+
+/**
+ * One-shot query of the recorded health history.
+ *
+ * Access: Write-only
+ * Type: GUI_SYSVAL_TYPE_STR
+ * Encoding: "<domain>,<date>,<start>,<span>". date is the local date as
+ * YYYYMMDD, start is minutes since local midnight and span is minutes; the
+ * range stays within that day.
+ *
+ * This is a request key rather than state. A successful set answers with the
+ * result, whose fields depend on the domain:
+ *   pedo  "<steps>,<metres>,<kcal>,<buckets>,<first>"
+ *         buckets counts the sampled history buckets starting in the range
+ *         (0 means no data, not zero activity); first is the start of the
+ *         earliest one in minutes since midnight, -1 if there is none. The
+ *         bucket length is platform-defined.
+ * An unknown domain or a bad range is rejected with
+ * GUI_SYSVAL_STATUS_INVALID_VALUE.
+ */
+#define GUI_SYSVAL_KEY_HEALTH_HISTORY_REQUEST "health/history/request"
 
 /**
  * Whether the device detects that it is being worn.
