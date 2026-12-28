@@ -113,7 +113,7 @@ typedef struct gui_png_file_head
 {
     gui_rgb_data_head_t img_header;
     uint32_t size;
-    uint8_t *png;
+    uint8_t png[1024];
 } gui_png_file_head_t;
 
 typedef struct gui_gif_file_head
