@@ -11,6 +11,7 @@
 #include "gui_barcode_gen.h"
 #include "gui_qbcode.h"
 #include "gui_img.h"
+#include "gui_fb.h"
 
 /*============================================================================*
  *                           Types
@@ -432,7 +433,11 @@ void gui_qbcode_config(gui_qbcode_t *qbcode, uint8_t *data, uint32_t data_len, u
         qbcode->image_data = img_data;
         qbcode->qbcode_img = qbcode_img;
     }
-
+    else
+    {
+        /* Drawn by the widget itself, no child image reports the change. */
+        gui_obj_set_dirty(qbcode);
+    }
 }
 
 gui_qbcode_t *gui_qbcode_create(void                  *parent,

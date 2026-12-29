@@ -12,6 +12,7 @@
 #include "gui_matrix.h"
 #include "gui_obj.h"
 #include "gui_win.h"
+#include "gui_fb.h"
 #include "gui_post_process.h"
 
 /*============================================================================*
@@ -338,7 +339,11 @@ void gui_win_set_scope(gui_win_t *win, bool enable)
         gui_log("Cannot set scope: win is NULL\n");
         return;
     }
-    win->scope = enable;
+    if (win->scope != enable)
+    {
+        win->scope = enable;
+        gui_fb_change();
+    }
 }
 void gui_win_move(gui_win_t *win, int x, int y)
 {
@@ -392,7 +397,11 @@ void gui_win_enable_blur(gui_win_t *win, bool enable)
         gui_log("Cannot use_blur: win is NULL\n");
         return;
     }
-    win->base.extension_process_enabled = enable;
+    if (win->base.extension_process_enabled != enable)
+    {
+        win->base.extension_process_enabled = enable;
+        gui_fb_change();
+    }
 }
 
 void gui_win_set_blur_degree(gui_win_t *win, uint8_t degree)

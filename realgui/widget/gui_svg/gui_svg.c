@@ -8,6 +8,7 @@
 #include "gui_svg.h"
 #include "gui_obj.h"
 #include "gui_vfs.h"
+#include "gui_fb.h"
 
 #define NANOSVG_IMPLEMENTATION
 #include "nanosvg.h"
@@ -306,17 +307,19 @@ gui_svg_t *gui_svg_create_from_file(void       *parent,
 
 void gui_svg_set_scale(gui_svg_t *_this, float scale)
 {
-    if (_this && scale > 0)
+    if (_this && scale > 0 && _this->scale != scale)
     {
         _this->scale = scale;
+        gui_obj_set_dirty(_this);
     }
 }
 
 void gui_svg_set_opacity(gui_svg_t *_this, uint8_t opacity)
 {
-    if (_this)
+    if (_this && _this->opacity_value != opacity)
     {
         _this->opacity_value = opacity;
+        gui_obj_set_dirty(_this);
     }
 }
 

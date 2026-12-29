@@ -89,6 +89,8 @@ void gui_dirty_region_clear(void);
  * Ignored while a frame is being drawn, like gui_fb_change().
  *
  * @param obj Object pointer (gui_obj_t *), typed as void * to avoid header cycle
+ * @note Has no effect on a pure container, which paints no pixels itself. Call
+ *       gui_fb_change() when a container changes how its children are drawn.
  */
 void gui_obj_set_dirty(void *obj);
 

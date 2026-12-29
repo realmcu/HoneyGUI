@@ -965,7 +965,12 @@ void gui_arc_set_radius(gui_arc_t *arc, int radius)
 void gui_arc_set_opacity(gui_arc_t *arc, uint8_t opacity)
 {
     GUI_ASSERT(arc != NULL);
-    arc->opacity_value = opacity;
+    if (arc->opacity_value != opacity)
+    {
+        /* Applied by the blit, so the payload stays valid. */
+        arc->opacity_value = opacity;
+        gui_obj_set_dirty(arc);
+    }
 }
 void gui_arc_set_color(gui_arc_t *arc, gui_color_t color)
 {

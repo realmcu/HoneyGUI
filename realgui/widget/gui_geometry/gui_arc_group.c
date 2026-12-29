@@ -275,6 +275,7 @@ static void gui_arc_group_prepare(gui_arc_group_t *this)
     }
 
     this->buffer_valid = true;
+    gui_obj_set_dirty(this);
 }
 
 static void gui_arc_group_draw(gui_arc_group_t *this)
