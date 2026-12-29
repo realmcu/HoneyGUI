@@ -298,15 +298,20 @@ static uint32_t gui_text_hash(uint32_t hash, const void *data, size_t len)
 }
 
 /* Hash what decides the pixels: the final matrix (parents move the text) and
- * the text fields. Base fields the framework updates itself stay out. */
+ * the text fields. Base fields the framework updates itself stay out, and so
+ * does data: TTF text frees it at the end of every frame on DC_RAMLESS. */
 static uint32_t gui_text_calc_checksum(gui_text_t *this, gui_obj_t *obj)
 {
+    const uint8_t *p = (const uint8_t *)this;
+    const size_t head = offsetof(gui_text_t, color);
+    const size_t data = offsetof(gui_text_t, data);
+    const size_t tail = data + sizeof(this->data);
     uint32_t hash = 2166136261u;
 
     this->checksum = 0;
     hash = gui_text_hash(hash, obj->matrix, sizeof(gui_matrix_t));
-    hash = gui_text_hash(hash, (const uint8_t *)this + offsetof(gui_text_t, color),
-                         sizeof(gui_text_t) - offsetof(gui_text_t, color));
+    hash = gui_text_hash(hash, p + head, data - head);
+    hash = gui_text_hash(hash, p + tail, sizeof(gui_text_t) - tail);
     return hash;
 }
 
