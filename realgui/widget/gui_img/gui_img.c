@@ -115,6 +115,14 @@ static void gui_img_render_rect(gui_obj_t *obj)
 {
     const draw_img_t *img = ((gui_img_t *)obj)->draw_img;
 
+    if (img == NULL)
+    {
+        /* Off screen in prepare, then the widget's own timer resized it into
+         * view: gui_img_draw_cb() paints nothing this frame. */
+        obj->last_render_rect = (gui_rect_t) {0, 0, -1, -1};
+        return;
+    }
+
     obj->last_render_rect.x1 = img->img_target_x;
     obj->last_render_rect.y1 = img->img_target_y;
     obj->last_render_rect.x2 = _UI_MIN(img->img_target_x + img->img_target_w - 1, INT16_MAX);
