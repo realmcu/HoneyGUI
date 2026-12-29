@@ -160,7 +160,7 @@ typedef struct gui_text
     FONT_SRC_MODE font_mode;
     BLEND_MODE_TYPE font_blend_mode;    /**< blend mode for font rendering */
     uint8_t emoji_size;
-    uint8_t checksum;
+    uint32_t checksum;
     int8_t extra_letter_spacing;
     int8_t extra_line_spacing;
     int16_t line_height;            /**< explicit line height (0 = use default) */

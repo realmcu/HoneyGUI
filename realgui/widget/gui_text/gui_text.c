@@ -7,6 +7,7 @@
 /*============================================================================*
  *                        Header Files
  *============================================================================*/
+#include <stddef.h>
 #include "gui_text.h"
 #include "gui_matrix.h"
 #include "font_mem.h"
@@ -285,6 +286,55 @@ static void gui_text_resize_rect(gui_text_t *text, gui_text_rect_t *rect)
     }
 }
 
+static uint32_t gui_text_hash(uint32_t hash, const void *data, size_t len)
+{
+    const uint8_t *p = data;
+
+    while (len--)
+    {
+        hash = (hash ^ *p++) * 16777619u; /* FNV-1a */
+    }
+    return hash;
+}
+
+/* Hash what decides the pixels: the final matrix (parents move the text) and
+ * the text fields. Base fields the framework updates itself stay out. */
+static uint32_t gui_text_calc_checksum(gui_text_t *this, gui_obj_t *obj)
+{
+    uint32_t hash = 2166136261u;
+
+    this->checksum = 0;
+    hash = gui_text_hash(hash, obj->matrix, sizeof(gui_matrix_t));
+    hash = gui_text_hash(hash, (const uint8_t *)this + offsetof(gui_text_t, color),
+                         sizeof(gui_text_t) - offsetof(gui_text_t, color));
+    return hash;
+}
+
+static void gui_text_render_rect(gui_obj_t *obj)
+{
+    gui_text_t *this = (gui_text_t *)obj;
+    int16_t x, y, w, h;
+    int32_t x1, y1, x2, y2;
+
+    gui_obj_get_area(obj, &x, &y, &w, &h);
+    x1 = x;
+    y1 = y;
+    x2 = x + w - 1;
+    y2 = y + h - 1;
+    /* Fonts that ignore the matrix draw their box at the translated origin. */
+    if (obj->w > 0 && obj->h > 0)
+    {
+        x1 = _UI_MIN(x1, this->offset_x);
+        y1 = _UI_MIN(y1, this->offset_y);
+        x2 = _UI_MAX(x2, this->offset_x + obj->w - 1);
+        y2 = _UI_MAX(y2, this->offset_y + obj->h - 1);
+    }
+    obj->last_render_rect.x1 = (int16_t)_UI_MAX(INT16_MIN, _UI_MIN(INT16_MAX, x1));
+    obj->last_render_rect.y1 = (int16_t)_UI_MAX(INT16_MIN, _UI_MIN(INT16_MAX, y1));
+    obj->last_render_rect.x2 = (int16_t)_UI_MAX(INT16_MIN, _UI_MIN(INT16_MAX, x2));
+    obj->last_render_rect.y2 = (int16_t)_UI_MAX(INT16_MIN, _UI_MIN(INT16_MAX, y2));
+}
+
 static void gui_text_input_process(gui_obj_t *obj)
 {
     touch_info_t *tp = tp_get_info();
@@ -297,11 +347,16 @@ static void gui_text_prepare(gui_obj_t *obj)
 {
     gui_text_t *this = (void *)obj;
     gui_point3f_t point = {0, 0, 1};
-    uint8_t last;
+    uint32_t last;
 
     if (this->font_type == GUI_FONT_SRC_IMG)
     {
+        obj->has_render_rect_cb = 0; /* the bitmap is a child image widget */
         return;
+    }
+    if (this->font_type == GUI_FONT_SRC_CUS)
+    {
+        obj->has_render_rect_cb = 0; /* pixels come from a custom callback */
     }
 
     /* --- Lightweight section: always runs (even when hidden) --- */
@@ -318,12 +373,11 @@ static void gui_text_prepare(gui_obj_t *obj)
     gui_obj_enable_event(obj, GUI_EVENT_TOUCH_CLICKED, "touch");
 
     last = this->checksum;
-    this->checksum = 0;
-    this->checksum = gui_obj_checksum(0, (uint8_t *)this, sizeof(gui_text_t));
+    this->checksum = gui_text_calc_checksum(this, obj);
 
     if (last != this->checksum || this->content_refresh)
     {
-        gui_fb_change();
+        gui_obj_set_dirty(obj);
     }
 
     /* --- Heavy section: skip when hidden to avoid wasted work --- */
@@ -340,6 +394,9 @@ static void gui_text_prepare(gui_obj_t *obj)
         rect.x2 = rect.x1 + obj->w - 1;
         rect.y2 = rect.y1 + obj->h - 1;
         gui_text_font_load(this, &rect);
+        /* Loading clears refresh flags and fills layout fields; hash the state
+         * that is left, so the next frame does not report another change. */
+        this->checksum = gui_text_calc_checksum(this, obj);
     }
 }
 
@@ -471,6 +528,10 @@ static void gui_text_cb(gui_obj_t *obj, T_OBJ_CB_TYPE cb_type)
             gui_text_destroy(obj);
             break;
 
+        case OBJ_RENDER_RECT:
+            gui_text_render_rect(obj);
+            break;
+
         default:
             break;
         }
@@ -497,6 +558,7 @@ void gui_text_ctor(gui_text_t *this,
     root->has_process_cb = true;
     root->has_post_process_cb = true;
     root->has_destroy_cb = true;
+    root->has_render_rect_cb = true;
     //for self
     this->mode = LEFT;
     this->inputable = false;
@@ -952,7 +1014,7 @@ void gui_text_set_gradient_box(gui_text_t *this, gui_text_gradient_box_t box)
     }
     this->gradient->box = box;
     this->gradient->bounds_valid = false;
-    gui_fb_change();
+    gui_obj_set_dirty(this);
 }
 
 void gui_text_set_gradient_handles(gui_text_t *this, float x0, float y0, float x1, float y1)
@@ -967,7 +1029,7 @@ void gui_text_set_gradient_handles(gui_text_t *this, float x0, float y0, float x
     this->gradient->handle_y0 = gradient_clamp_handle(y0);
     this->gradient->handle_x1 = gradient_clamp_handle(x1);
     this->gradient->handle_y1 = gradient_clamp_handle(y1);
-    gui_fb_change();
+    gui_obj_set_dirty(this);
 }
 
 void gui_text_set_gradient(gui_text_t *this, gui_text_gradient_dir_t dir,
@@ -981,7 +1043,7 @@ void gui_text_set_gradient(gui_text_t *this, gui_text_gradient_dir_t dir,
         {
             gui_free(this->gradient);
             this->gradient = NULL;
-            gui_fb_change();
+            gui_obj_set_dirty(this);
         }
         return;
     }
@@ -1028,7 +1090,7 @@ void gui_text_set_gradient(gui_text_t *this, gui_text_gradient_dir_t dir,
                                                    (float)i / (GUI_TEXT_GRADIENT_LUT_SIZE - 1));
     }
 
-    gui_fb_change();
+    gui_obj_set_dirty(this);
 }
 
 
@@ -1056,7 +1118,7 @@ void gui_text_convert_to_img(gui_text_t *this, GUI_FormatType font_img_type)
         gui_img_set_src(text_img, img, text_img->storage_type);
         text_img->base.w = gui_img_get_width(text_img);
         text_img->base.h = gui_img_get_height(text_img);
-        gui_fb_change();
+        gui_obj_set_dirty(text_img);
     }
 
     switch (font_img_type)

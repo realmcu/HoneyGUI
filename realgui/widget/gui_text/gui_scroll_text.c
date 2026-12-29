@@ -602,6 +602,7 @@ static void gui_scroll_text_ctor(gui_scroll_text_t *_this,
     root->has_process_cb = true;
     root->has_post_process_cb = true;
     root->has_destroy_cb = true;
+    root->has_render_rect_cb = false; /* scrolling text keeps full refresh for now */
 
     _this->init_time_ms = gui_ms_get();
     _this->fallback_mode = CENTER;
