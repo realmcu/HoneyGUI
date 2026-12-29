@@ -959,15 +959,16 @@ extern "C" {
  *============================================================================*/
 
 /*
- * The current or most recently finished session. Every key except
- * workout/state answers GUI_SYSVAL_STATUS_ERROR while the state is "idle".
- * Starting, pausing and finishing a session are not part of this catalog.
+ * The current or most recently finished session. The UI picks workout/mode and
+ * drives the session by writing workout/state. While the state is "idle" the
+ * session result keys answer GUI_SYSVAL_STATUS_ERROR.
  */
 
 /**
  * Workout session state.
  *
- * Access: Read-only
+ * Access: Read/write. Writing "countdown", "active", "paused", "finished" or
+ * "idle" starts, pauses, resumes, finishes or clears the session.
  * Type: GUI_SYSVAL_TYPE_STR
  * Encoding: "idle", "countdown", "active", "paused" or "finished"
  */
@@ -976,7 +977,7 @@ extern "C" {
 /**
  * Workout type.
  *
- * Access: Read-only
+ * Access: Read/write. Written before the session starts.
  * Type: GUI_SYSVAL_TYPE_STR
  * Encoding: lower-case ASCII token such as "walking", "running", "cycling"
  * or "strength". Product-specific types use a product prefix.
@@ -1063,6 +1064,33 @@ extern "C" {
  * Unit: Beats per minute
  */
 #define GUI_SYSVAL_KEY_WORKOUT_HEART_RATE_MAX "workout/heart_rate/max"
+
+/**
+ * Pause the session by itself while the wearer stands still.
+ *
+ * Access: Read/write
+ * Type: GUI_SYSVAL_TYPE_BOOL
+ */
+#define GUI_SYSVAL_KEY_WORKOUT_AUTO_PAUSE_ENABLED \
+    "workout/auto_pause/enabled"
+
+/**
+ * Look for walking or running that no session covers.
+ *
+ * Access: Read/write
+ * Type: GUI_SYSVAL_TYPE_BOOL
+ */
+#define GUI_SYSVAL_KEY_WORKOUT_AUTO_DETECT_ENABLED \
+    "workout/auto_detect/enabled"
+
+/**
+ * Activity recognised and waiting for the user to start a session.
+ *
+ * Access: Read-only
+ * Type: GUI_SYSVAL_TYPE_STR
+ * Encoding: a workout/mode token, or "none" when there is no candidate
+ */
+#define GUI_SYSVAL_KEY_WORKOUT_AUTO_DETECT_MODE "workout/auto_detect/mode"
 
 
 /*============================================================================*
