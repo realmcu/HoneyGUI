@@ -605,9 +605,18 @@ void gui_font_mat_draw(gui_text_t *text, gui_text_rect_t *rect)
         draw_img.opacity_value = text->color.color.rgba.a;
         draw_img.high_quality = true;
 
+        /* A glyph is rendered before the matrix is applied, so clip it to the
+         * text box. rect is that box after the matrix and clips the blit. */
+        gui_text_rect_t box = *rect;
+        box.xboundleft = text->offset_x;
+        box.yboundtop = text->offset_y;
+        box.xboundright = text->offset_x + text->base.w - 1;
+        box.yboundbottom = text->offset_y + text->base.h - 1;
+        gui_rect_t clip = {rect->xboundleft, rect->yboundtop, rect->xboundright, rect->yboundbottom};
+
         for (uint16_t i = 0; i < text->active_font_len; i++)
         {
-            bool res = rtk_draw_unicode_matrix_by_img(chr + i, text->color, rendor_mode, rect, img_buf,
+            bool res = rtk_draw_unicode_matrix_by_img(chr + i, text->color, rendor_mode, &box, img_buf,
                                                       &draw_img);
             if (res == false)
             {
@@ -625,8 +634,8 @@ void gui_font_mat_draw(gui_text_t *text, gui_text_rect_t *rect)
                 memcpy(&draw_img.inverse, &draw_img.matrix, sizeof(gui_matrix_t));
                 matrix_inverse(&draw_img.inverse);
 
-                memcpy(&draw_img.matrix, &font_matrix[0], sizeof(gui_matrix_t));
-                memcpy(&draw_img.inverse, &font_matrix[1], sizeof(gui_matrix_t));
+                memcpy(&font_matrix[0], &draw_img.matrix, sizeof(gui_matrix_t));
+                memcpy(&font_matrix[1], &draw_img.inverse, sizeof(gui_matrix_t));
 
                 chr[i].buf = (uint8_t *)font_matrix;
             }
@@ -642,7 +651,7 @@ void gui_font_mat_draw(gui_text_t *text, gui_text_rect_t *rect)
 
             draw_img_new_area(&draw_img, NULL);
 
-            gui_acc_blit_to_dc(&draw_img, dc, NULL);
+            gui_acc_blit_to_dc(&draw_img, dc, &clip);
 
             if (draw_img_acc_end_cb != NULL)
             {
