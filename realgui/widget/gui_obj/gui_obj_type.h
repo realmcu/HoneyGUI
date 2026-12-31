@@ -168,6 +168,7 @@ uint32_t hidden                     :
     gui_obj_timer_t *timer;
     void *user_data;
     gui_rect_t last_render_rect;
+    uint32_t last_matrix;                       // hash of the painted matrix, see last_render_rect
 } gui_obj_t;
 
 

@@ -84,6 +84,19 @@ static bool clip_rect_to_screen(gui_rect_t *rect, int16_t screen_width, int16_t 
     return (rect->x1 <= rect->x2) && (rect->y1 <= rect->y2);
 }
 
+/* FNV-1a. A byte sum would miss a turn that only swaps sine and cosine. */
+static uint32_t matrix_hash(const gui_matrix_t *matrix)
+{
+    const uint8_t *p = (const uint8_t *)matrix;
+    uint32_t hash = 2166136261u;
+
+    for (size_t i = 0; i < sizeof(*matrix); i++)
+    {
+        hash = (hash ^ p[i]) * 16777619u;
+    }
+    return hash;
+}
+
 /*============================================================================*
  *                         Public Functions
  *============================================================================*/
@@ -204,6 +217,13 @@ void gui_obj_track_dirty_region(void *o)
         int16_t x, y, w, h;
         gui_obj_get_area(obj, &x, &y, &w, &h);
         *now = (gui_rect_t) {x, y, x + w - 1, y + h - 1};
+        if (obj->has_process_cb)
+        {
+            /* A turn or a flip can leave the bounding box as it was. */
+            uint32_t matrix = matrix_hash(obj->matrix);
+            dirty = dirty || matrix != obj->last_matrix;
+            obj->last_matrix = matrix;
+        }
     }
 
     if (obj->active && obj->extension_process_enabled)
