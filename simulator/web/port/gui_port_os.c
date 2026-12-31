@@ -402,14 +402,10 @@ static void port_free(void *rmem)
  *                            Logging
  *============================================================================*/
 
-static void port_log(const char *format, ...)
+static void port_log_va(const char *format, va_list args)
 {
-    va_list args;
-    va_start(args, format);
-    char buf[2048];
-    vsnprintf(buf, sizeof(buf), format, args);
-    va_end(args);
-    printf("[GUI MODULE]%s", buf);
+    printf("[GUI MODULE]");
+    vprintf(format, args);
 }
 
 /*============================================================================*
@@ -436,7 +432,7 @@ static struct gui_os_api os_api_init =
     .lower_mem_size   = PORT_GUI_LOWER_MEMHEAP_SIZE,
     .mem_threshold_size = 10 * 1024,
 
-    .log              = (void *)port_log,
+    .log_va           = port_log_va,
 };
 
 void gui_port_os_init(void)

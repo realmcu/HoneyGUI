@@ -17,6 +17,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdarg.h>
 
 
 typedef void (* log_func_t)(const char *fmt, ...);
@@ -50,8 +51,13 @@ typedef struct gui_os_api
     void *lower_mem_addr;
     uint32_t lower_mem_size;
 
+    /* Legacy hook, kept for ports that only implement printf-style logging;
+     * used by gui_log() only when log_va is not set. */
     log_func_t log;
     void (*gui_tick_hook)(void);
+    /* Preferred hook: receives the va_list directly, so gui_log() does not
+     * need a stack formatting buffer. */
+    void (*log_va)(const char *fmt, va_list args);
 } gui_os_api_t;
 /* gui_os_api struct define end */
 

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <stdarg.h>
 #include "guidef.h"
 #include "gui_port.h"
 #include "gui_api.h"
@@ -52,6 +53,11 @@ void port_free(void *rmem)
 #define PORT_MEMHEAP_SIZE       (1024*50)
 static uint32_t port_memheap[PORT_MEMHEAP_SIZE] = {0};
 
+static void port_log_va(const char *format, va_list args)
+{
+    vprintf(format, args);
+}
+
 static struct gui_os_api os_api =
 {
     .name = "win_keil",
@@ -69,7 +75,7 @@ static struct gui_os_api os_api =
     .lower_mem_size = 0,
     .mem_threshold_size = 10 * 1024,
 
-    .log = (log_func_t)printf,
+    .log_va = port_log_va,
 };
 void gui_port_os_init(void)
 {

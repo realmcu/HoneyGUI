@@ -508,17 +508,34 @@ void gui_sleep_cb(void)
     }
 }
 
+/* Compatibility path for ports that only provide the legacy log_func_t hook.
+ * Kept out of line so its buffer does not inflate gui_log()'s stack frame. */
+#if defined(__GNUC__)
+__attribute__((noinline))
+#endif
+static void gui_log_legacy(const char *format, va_list args)
+{
+    char buf[512];
+    vsnprintf(buf, sizeof(buf), format, args);
+    os_api->log(buf);
+}
+
 void gui_log(const char *format, ...)
 {
-    if (os_api->log == NULL)
+    if (os_api->log_va == NULL && os_api->log == NULL)
     {
         return;
     }
     va_list args;
     va_start(args, format);
-    char buf[1024];
-    vsnprintf(buf, sizeof(buf), format, args);
-    os_api->log(buf);
+    if (os_api->log_va != NULL)
+    {
+        os_api->log_va(format, args);
+    }
+    else
+    {
+        gui_log_legacy(format, args);
+    }
     va_end(args);
 }
 
