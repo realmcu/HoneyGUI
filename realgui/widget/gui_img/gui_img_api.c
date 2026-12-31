@@ -12,28 +12,7 @@
 #include "gui_obj.h"
 #include "gui_fb.h"
 
-static void gui_img_rect_copy(uint8_t       *target,
-                              uint8_t       *source,
-                              uint16_t       x,
-                              uint16_t       y,
-                              uint16_t       w,
-                              uint16_t       h,
-                              gui_dispdev_t *dc)
-{
-    (void)x;
-    (void)y;
-    uint16_t byte = dc->bit_depth / 8;
-
-    for (uint16_t i = 0; i < h; i++)
-    {
-        // Use size_t type for intermediate multiplications to avoid sign extension issues
-        size_t target_offset = (size_t)i * (size_t)w * (size_t)byte;
-        size_t source_offset = (size_t)i * (size_t)dc->fb_width * (size_t)byte;
-
-        memcpy(target + target_offset, source + source_offset, (size_t)w * (size_t)byte);
-    }
-}
-
+/* Copy the section just drawn to its place in the screen-sized snapshot image. */
 static void gui_img_virtual_dc_update(struct gui_dispdev *dc)
 {
     if (dc->virtual_lcd_update != NULL)
@@ -42,52 +21,18 @@ static void gui_img_virtual_dc_update(struct gui_dispdev *dc)
         return;
     }
 
-    float scale = 1;
-    uint16_t w = (uint16_t)(dc->fb_width * scale);
-    uint16_t h = (uint16_t)(dc->fb_height * scale);
-    uint16_t byte = dc->bit_depth / 8;
+    const gui_rect_t *section = &dc->section;
+    size_t byte = dc->bit_depth / 8;
+    size_t line = (size_t)(section->x2 - section->x1 + 1) * byte;
+    uint8_t *target = dc->shot_buf + sizeof(gui_rgb_data_head_t);
+    const uint8_t *source = dc->frame_buf;
 
-    uint32_t total_section_cnt = (uint32_t)(dc->screen_height / dc->fb_height);
-    if (dc->screen_height % dc->fb_height != 0)
+    for (int32_t y = section->y1; y <= section->y2; y++)
     {
-        total_section_cnt += 1;
-    }
-
-    if (dc->type == DC_SINGLE)
-    {
-        for (uint16_t y = 0; y < h; y++)
-        {
-            size_t target_offset = 8 + (size_t)y * (size_t)w * (size_t)byte;
-            size_t source_offset = (size_t)y * (size_t)dc->fb_width * (size_t)byte;
-
-            memcpy(dc->shot_buf + target_offset, dc->frame_buf + source_offset, (size_t)w * (size_t)byte);
-        }
-        // gui_log("[GUI warning] please use user method for improve! \n");
-    }
-    else if (dc->type == DC_RAMLESS)
-    {
-        uint8_t *dst = dc->shot_buf + 8 + (size_t)w * (size_t)dc->fb_height * (size_t)dc->section_count *
-                       (size_t)byte;
-        if (dc->section_count == 0)
-        {
-            gui_img_rect_copy(dst, dc->frame_buf, 0, 0, w, dc->fb_height, dc);
-        }
-        else if (dc->section_count == total_section_cnt - 1)
-        {
-            uint32_t last_height = dc->screen_height - dc->section_count * dc->fb_height;
-            gui_img_rect_copy(dst, dc->frame_buf, 0, 0, w, last_height, dc);
-            // gui_log("[GUI warning] please use user method for improve! \n");
-        }
-        else
-        {
-            gui_img_rect_copy(dst, dc->frame_buf, 0, 0, w, dc->fb_height, dc);
-        }
+        memcpy(target + ((size_t)y * dc->screen_width + section->x1) * byte, source, line);
+        source += line;
     }
 }
-
-
-
-
 
 void gui_img_tree_convert_to_img(gui_obj_t *obj, gui_matrix_t *matrix, uint8_t *shot_buf)
 {
