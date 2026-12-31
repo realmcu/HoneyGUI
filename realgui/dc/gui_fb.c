@@ -525,7 +525,6 @@ static void gui_pfb_draw(gui_obj_t *root)
                          (section_rect.y2 - section_rect.y1 + 1));
         }
         obj_draw_scan(root);
-        dc->section_first = false;
 
         /* --- 5. Post-processing and debug borders --- */
         post_process_handle();
@@ -539,6 +538,7 @@ static void gui_pfb_draw(gui_obj_t *root)
             dc->lcd_draw_sync();
         }
         dc->lcd_update(dc);
+        dc->section_first = false;
     }
 
     gui_flash_boost_disable();
