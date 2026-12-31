@@ -480,8 +480,8 @@ static void gui_pfb_draw(gui_obj_t *root)
         time_base = dc->get_lcd_us();
     }
 
-    /* Prepare dirty border cleanup: inject previous frame's border edges
-     * as cleanup regions, return count of real (current frame) dirty regions */
+    /* Prepare dirty border cleanup: append the regions outlined in the previous
+     * frame, return count of real (current frame) dirty regions */
     uint16_t real_dirty_count = dirty_border_prepare(mgr);
 
     uint32_t last_section = 0;

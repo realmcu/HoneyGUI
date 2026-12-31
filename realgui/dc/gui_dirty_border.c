@@ -135,6 +135,23 @@ bool gui_dirty_border_is_enabled(void)
     return s_border_enabled;
 }
 
+/* Append a region, or grow the last one when the list is full: redrawing too much
+ * is better than leaving a border on the panel. */
+static void add_cleanup_region(gui_dirty_region_manager_t *mgr, const gui_rect_t *rect)
+{
+    if (mgr->count < GUI_MAX_DIRTY_REGIONS)
+    {
+        mgr->regions[mgr->count++] = *rect;
+        return;
+    }
+
+    gui_rect_t *last = &mgr->regions[GUI_MAX_DIRTY_REGIONS - 1];
+    last->x1 = _UI_MIN(last->x1, rect->x1);
+    last->y1 = _UI_MIN(last->y1, rect->y1);
+    last->x2 = _UI_MAX(last->x2, rect->x2);
+    last->y2 = _UI_MAX(last->y2, rect->y2);
+}
+
 uint16_t dirty_border_prepare(gui_dirty_region_manager_t *mgr)
 {
     /* Both disabled now and previously: nothing to do */
@@ -166,23 +183,13 @@ uint16_t dirty_border_prepare(gui_dirty_region_manager_t *mgr)
 
     uint16_t real_count = mgr->count;
 
-    /* Inject cleanup rects if previous frame drew borders */
-    if (s_prev_border_enabled && s_prev_count > 0)
+    /* Repaint what the previous frame outlined. A section is redrawn as one box
+     * around its regions, so adding only the four edges would not save pixels. */
+    if (s_prev_border_enabled)
     {
         for (uint16_t i = 0; i < s_prev_count; i++)
         {
-            gui_rect_t *r = &s_prev_regions[i];
-            gui_rect_t edges[4] =
-            {
-                {r->x1, r->y1, r->x2, r->y1},  /* top    (1px tall) */
-                {r->x1, r->y2, r->x2, r->y2},  /* bottom (1px tall) */
-                {r->x1, r->y1, r->x1, r->y2},  /* left   (1px wide) */
-                {r->x2, r->y1, r->x2, r->y2},  /* right  (1px wide) */
-            };
-            for (uint16_t e = 0; e < 4 && mgr->count < GUI_MAX_DIRTY_REGIONS; e++)
-            {
-                mgr->regions[mgr->count++] = edges[e];
-            }
+            add_cleanup_region(mgr, &s_prev_regions[i]);
         }
     }
 
