@@ -2730,7 +2730,7 @@ static void font_ttf_draw(gui_text_t *text, gui_text_rect_t *rect)
     {
         if (chr[index].is_emoji)
         {
-            gui_font_draw_emoji(text, chr + index, chr[index].dot_addr);
+            gui_font_draw_emoji(text, chr + index, rect, chr[index].dot_addr);
             continue;
         }
         if (chr[index].buf)

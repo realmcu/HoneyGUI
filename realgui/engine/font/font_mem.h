@@ -317,9 +317,10 @@ gui_emoji_load_result_t gui_font_try_load_emoji(mem_char_t *chr, gui_text_t *tex
  *
  * @param text Text widget.
  * @param chr Emoji character cell.
+ * @param rect Text area, its bounds clip the emoji like every other glyph.
  * @param data Emoji image data.
  */
-void gui_font_draw_emoji(gui_text_t *text, mem_char_t *chr, void *data);
+void gui_font_draw_emoji(gui_text_t *text, mem_char_t *chr, gui_text_rect_t *rect, void *data);
 
 /**
  * @brief Release decoded emoji cells cached in mem_char_t::buf.

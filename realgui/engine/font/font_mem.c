@@ -2256,7 +2256,7 @@ static void rtk_draw_unicode(mem_char_t *chr, gui_color_t color, uint8_t render_
 
     font_glyph_render(&df, &glyph);
 }
-void gui_font_draw_emoji(gui_text_t *text, mem_char_t *chr, void *data)
+void gui_font_draw_emoji(gui_text_t *text, mem_char_t *chr, gui_text_rect_t *rect, void *data)
 {
     if (data == NULL)
     {
@@ -2308,7 +2308,9 @@ void gui_font_draw_emoji(gui_text_t *text, mem_char_t *chr, void *data)
 
     draw_img_load_scale(&img, IMG_SRC_MEMADDR);
     draw_img_new_area(&img, NULL);
-    gui_acc_blit_to_dc(&img, dc, NULL);
+
+    gui_rect_t clip = {rect->xboundleft, rect->yboundtop, rect->xboundright, rect->yboundbottom};
+    gui_acc_blit_to_dc(&img, dc, &clip);
 }
 
 void gui_font_free_emoji_cache(gui_text_t *text)
@@ -2359,7 +2361,7 @@ void gui_font_mem_draw(gui_text_t *text, gui_text_rect_t *rect)
     {
         if (chr[i].is_emoji)
         {
-            gui_font_draw_emoji(text, chr + i, chr[i].dot_addr);
+            gui_font_draw_emoji(text, chr + i, rect, chr[i].dot_addr);
         }
         else
         {
