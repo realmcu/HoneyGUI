@@ -197,7 +197,8 @@ static void gui_img_prepare(gui_obj_t *obj)
         gui_obj_set_dirty(obj);
     }
 
-    if (_this->blend_mode == IMG_A8_BLUR)
+    /* Prepare runs for hidden objects too, but those read no backdrop. */
+    if (_this->blend_mode == IMG_A8_BLUR && !obj->hidden)
     {
         gui_dirty_region_use_backdrop();
     }
