@@ -60,6 +60,33 @@
 - 在 ``DC_SINGLE`` 模式下，帧缓冲区的大小为 ``screen_width * screen_height * bit_depth / 8``。
 - 在 ``DC_RAMLESS`` 模式下，使用了两个部分帧缓冲区，大小为 ``fb_width*fb_height * bit_depth / 8``，此时的 ``fb_height`` 是分段高度。
 
+局部刷新
+~~~~~~~~
+
+在 ``DC_RAMLESS`` 模式下，只有发生变化的区域会被绘制并发送到 LCD，其他模式始终刷新整个屏幕。``DC_RAMLESS`` 的移植代码需要遵守以下规则：
+
+- ``dc->section`` 是本次要发送的区域，使用屏幕坐标，包含两端的坐标。它可能比 ``fb_width`` 窄，也可能比 ``fb_height`` 矮。
+- ``dc->frame_buf`` 中存放的正好是这个区域，各行紧密排列，因此行跨度是 ``section`` 的宽度，而不是 ``fb_width``。
+- 每次调用 ``lcd_update`` 时，都必须按照 ``dc->section`` 设置 LCD 窗口。
+- 没有变化的分段会被跳过。``section_count`` 不一定从 0 开始，可能不连续，也可能到不了 ``section_total - 1``。请使用 ``section_first`` 和 ``section_last`` 判断一帧中的第一个和最后一个分段。如果需要等待 TE 信号，请实现 ``lcd_te_wait``，每次绘制一帧之前会调用一次。
+- 只要屏幕尺寸、``fb_width`` 和 ``fb_height`` 都是偶数，``dc->section`` 的起始坐标和宽高就都是偶数。
+- 硬件 ``blit`` 必须使用 ``section`` 的宽度作为目标缓冲区的行跨度，并将目标位置减去 ``section.x1`` 和 ``section.y1``。
+
+下面是一个最简单的 ``lcd_update`` 实现，其中 ``lcd_set_window`` 和 ``lcd_send`` 代表 LCD 驱动提供的函数：
+
+.. code-block:: c
+
+   static void port_gui_lcd_update(struct gui_dispdev *dc)
+   {
+       uint16_t w = dc->section.x2 - dc->section.x1 + 1;
+       uint16_t h = dc->section.y2 - dc->section.y1 + 1;
+
+       lcd_set_window(dc->section.x1, dc->section.y1, w, h);
+       lcd_send(dc->frame_buf, w * h * dc->bit_depth / 8);
+   }
+
+如果移植代码暂时不满足这些规则，请在初始化时调用 ``gui_dirty_region_enable(false)``，此后任何变化都会刷新整个屏幕。
+
 支持接口类型
 ------------
 
@@ -302,7 +329,7 @@
      :end-before: /* gui_os_api struct define end */
 
 休眠管理
-========
+~~~~~~~~
 
 为了降低功耗和增加设备的使用时间，支持睡眠（低功耗）模式。
 

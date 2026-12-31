@@ -61,6 +61,33 @@ Display Device
 - In ``DC_SINGLE`` mode, the framebuffer size is ``screen_width * screen_height * bit_depth / 8``.
 - In ``DC_RAMLESS`` mode, two partial framebuffers are used, with size ``fb_width * fb_height * bit_depth / 8``, where ``fb_height`` is the segmented height.
 
+Partial Refresh
+~~~~~~~~~~~~~~~
+
+In ``DC_RAMLESS`` mode, only the changed parts of the screen are drawn and sent to the LCD. The other modes always refresh the whole screen. A ``DC_RAMLESS`` port must follow these rules:
+
+- ``dc->section`` is the area to send, in screen coordinates, with both ends included. It can be narrower than ``fb_width`` and shorter than ``fb_height``.
+- ``dc->frame_buf`` holds exactly this area. The rows are packed, so the row stride is the section width, not ``fb_width``.
+- ``lcd_update`` must set the LCD window from ``dc->section`` on every call.
+- Sections without changes are skipped. ``section_count`` may not start at 0, may have gaps, and may never reach ``section_total - 1``. Use ``section_first`` and ``section_last`` to find the first and last section of a frame. To wait for the TE signal, implement ``lcd_te_wait``, which is called once before each drawn frame.
+- The start coordinates and the size of ``dc->section`` are even, as long as the screen size, ``fb_width`` and ``fb_height`` are even.
+- A hardware ``blit`` must use the section width as the row stride of its target, and subtract ``section.x1`` and ``section.y1`` from the target position.
+
+A minimal ``lcd_update``, where ``lcd_set_window`` and ``lcd_send`` stand for the functions of the LCD driver:
+
+.. code-block:: c
+
+   static void port_gui_lcd_update(struct gui_dispdev *dc)
+   {
+       uint16_t w = dc->section.x2 - dc->section.x1 + 1;
+       uint16_t h = dc->section.y2 - dc->section.y1 + 1;
+
+       lcd_set_window(dc->section.x1, dc->section.y1, w, h);
+       lcd_send(dc->frame_buf, w * h * dc->bit_depth / 8);
+   }
+
+If a port does not follow these rules yet, call ``gui_dirty_region_enable(false)`` during initialization. Every change then refreshes the whole screen.
+
 Supported Interface Types
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
