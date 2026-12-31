@@ -353,15 +353,20 @@ static void gui_text_prepare(gui_obj_t *obj)
     gui_text_t *this = (void *)obj;
     gui_point3f_t point = {0, 0, 1};
     uint32_t last;
+    /* The bitmap of an image font is a child widget and the pixels of a custom
+     * font come from a callback, so these types cannot report their area. */
+    bool knows_area = this->font_type != GUI_FONT_SRC_IMG &&
+                      this->font_type != GUI_FONT_SRC_CUS;
+
+    if (knows_area && !obj->has_render_rect_cb)
+    {
+        gui_fb_change(); /* What the previous font type painted is unknown. */
+    }
+    obj->has_render_rect_cb = knows_area;
 
     if (this->font_type == GUI_FONT_SRC_IMG)
     {
-        obj->has_render_rect_cb = 0; /* the bitmap is a child image widget */
         return;
-    }
-    if (this->font_type == GUI_FONT_SRC_CUS)
-    {
-        obj->has_render_rect_cb = 0; /* pixels come from a custom callback */
     }
 
     /* --- Lightweight section: always runs (even when hidden) --- */
